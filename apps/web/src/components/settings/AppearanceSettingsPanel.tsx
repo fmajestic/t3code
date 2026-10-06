@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { useState } from "react";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
+import * as Schema from "effect/Schema";
 import {
   DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE,
   DEFAULT_UNIFIED_SETTINGS,
@@ -16,10 +17,17 @@ import {
   MIN_PANEL_ANIMATION_DURATION_MS,
 } from "@t3tools/contracts/settings";
 import {
+  resolveEnvironmentIdentificationPillLabel,
   resolveSidebarStageBackdropVariant,
   type SidebarStageBackdropVariant,
   useEnvironmentStageLabel,
 } from "../SidebarStageBackdrop";
+import {
+  BETA_STAGE_ART_LABELS,
+  BetaStageArtVariant,
+  DEFAULT_BETA_STAGE_ART,
+  useBetaStageArt,
+} from "../BetaStageArt";
 import { useCustomThemes } from "../../hooks/useCustomThemes";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { useTheme } from "../../hooks/useTheme";
@@ -39,6 +47,8 @@ import { PanelAnimationsPreview } from "./PanelAnimationsPreview";
 import { TypographySection } from "./TypographySettings";
 import { ThreadDetailsItemsRow } from "./ThreadDetailsItemsRow";
 import { SidebarRowLayoutRow } from "./SidebarRowLayoutRow";
+
+const isBetaStageArtVariant = Schema.is(BetaStageArtVariant);
 
 const ENVIRONMENT_IDENTIFICATION_LABELS: Record<EnvironmentIdentificationMode, string> = {
   artwork: msg("Artwork"),
@@ -64,6 +74,15 @@ function environmentIdentificationOptions(
   if (stageVariant === "nightly") {
     return [
       ["artwork", msg("Nightly artwork")],
+      ["dev-artwork", msg("Dev artwork")],
+      ["pill", msg("Version pill")],
+      ["none", msg("None")],
+    ];
+  }
+  if (stageVariant) {
+    return [
+      ["artwork", msg("Beta artwork")],
+      ["nightly-artwork", msg("Nightly artwork")],
       ["dev-artwork", msg("Dev artwork")],
       ["pill", msg("Version pill")],
       ["none", msg("None")],
@@ -120,6 +139,7 @@ export function AppearanceSettingsPanel() {
       ([value]) => value === settings.environmentIdentificationMode,
     )?.[1] ?? ENVIRONMENT_IDENTIFICATION_LABELS[settings.environmentIdentificationMode],
   );
+  const [betaArt, setBetaArt] = useBetaStageArt();
   const effectiveEnvironmentIdentificationMode = useEnvironmentIdentificationMode();
   const themeHidesEnvironmentArtwork =
     effectiveEnvironmentIdentificationMode === "pill" &&
@@ -132,8 +152,11 @@ export function AppearanceSettingsPanel() {
       ? gt`Only built-in themes show artwork, so this theme shows the version pill.`
       : gt`Only built-in themes show artwork.`
     : environmentStageVariant
-      ? gt`Choose how Dev and Nightly environments are identified.`
+      ? gt`Choose how Dev, Nightly and Beta environments are identified.`
       : gt`Show Dev or Nightly artwork in the sidebar header.`;
+  const showBetaArtwork =
+    resolveEnvironmentIdentificationPillLabel(environmentStageLabel) === "Beta" &&
+    effectiveEnvironmentIdentificationMode === "artwork";
   const glassOpacityRatio =
     (settings.glassOpacity - MIN_GLASS_OPACITY) / (MAX_GLASS_OPACITY - MIN_GLASS_OPACITY);
   const glassOpacitySliderStyle = {
@@ -406,6 +429,7 @@ export function AppearanceSettingsPanel() {
           targetIds={[
             searchableSetting("panel-animations").id,
             searchableSetting("environment-identification").id,
+            searchableSetting("beta-artwork").id,
             searchableSetting("composer-context").id,
           ]}
         >
@@ -502,6 +526,39 @@ export function AppearanceSettingsPanel() {
               </Select>
             }
           />
+          {showBetaArtwork ? (
+            <SettingsRow
+              {...searchableSetting("beta-artwork")}
+              description={gt`Choose the sidebar and send button artwork for Beta builds.`}
+              resetAction={
+                betaArt !== DEFAULT_BETA_STAGE_ART ? (
+                  <SettingResetButton
+                    ariaLabel={gt`Reset Beta artwork to default`}
+                    onClick={() => setBetaArt(DEFAULT_BETA_STAGE_ART)}
+                  />
+                ) : null
+              }
+              control={
+                <Select
+                  value={betaArt}
+                  onValueChange={(value) => {
+                    if (isBetaStageArtVariant(value)) setBetaArt(value);
+                  }}
+                >
+                  <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Beta artwork`}>
+                    <SelectValue>{m(BETA_STAGE_ART_LABELS[betaArt])}</SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup align="end" alignItemWithTrigger={false}>
+                    {Object.entries(BETA_STAGE_ART_LABELS).map(([value, label]) => (
+                      <SelectItem hideIndicator key={value} value={value}>
+                        {m(label)}
+                      </SelectItem>
+                    ))}
+                  </SelectPopup>
+                </Select>
+              }
+            />
+          ) : null}
           <SettingsRow
             {...searchableSetting("composer-context")}
             description={gt`Keep branch and worktree controls below the composer after a thread starts.`}

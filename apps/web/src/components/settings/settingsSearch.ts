@@ -462,6 +462,13 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("dev nightly latest channel artwork pill label hide none")],
   },
   {
+    id: "beta-artwork",
+    title: msg("Beta artwork"),
+    to: "/settings/appearance",
+    searchTerms: [msg("beta sidebar header art contour ridge sunrise halftone")],
+    targetId: "appearance-interface",
+  },
+  {
     id: "interface-font",
     title: msg("Interface font"),
     to: "/settings/appearance",
