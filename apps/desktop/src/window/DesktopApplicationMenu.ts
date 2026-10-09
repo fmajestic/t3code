@@ -174,6 +174,7 @@ export const make = Effect.gen(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const electronApp = yield* ElectronApp.ElectronApp;
   const clientSettings = yield* Effect.serviceOption(DesktopClientSettings.DesktopClientSettings);
+  const desktopWindow = yield* DesktopWindow.DesktopWindow;
   const context = yield* Effect.context<DesktopApplicationMenuRuntimeServices>();
   const runPromise = Effect.runPromiseWith(context);
   const runFork = Effect.runForkWith(context);
@@ -196,6 +197,7 @@ export const make = Effect.gen(function* () {
   };
 
   const configure = Effect.gen(function* () {
+    const registerQuitAccelerator = !(yield* desktopWindow.quitShortcutDisabled);
     const checkForUpdatesClick = () => {
       runMenuEffect("check-for-updates", handleCheckForUpdatesMenuClick);
     };
@@ -250,7 +252,11 @@ export const make = Effect.gen(function* () {
             label: m(msg({ context: "macOS app menu item, shows hidden apps" })`Show All`),
           },
           { type: "separator" },
-          { role: "quit", label: m(msg`Quit ${{ appName: environment.displayName }}`) },
+          {
+            role: "quit",
+            label: m(msg`Quit ${{ appName: environment.displayName }}`),
+            registerAccelerator: registerQuitAccelerator,
+          },
         ],
       });
     }
@@ -289,6 +295,7 @@ export const make = Effect.gen(function* () {
                   environment.platform === "win32"
                     ? m(msg({ context: "File menu item, quits the app" })`Exit`)
                     : m(msg("Quit")),
+                registerAccelerator: registerQuitAccelerator,
               },
         ],
       },
