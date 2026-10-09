@@ -225,7 +225,7 @@ it("keeps the citation when typing after its link opens the cited text", async (
   await using screen = await render(<Composer question={false} editorRef={editorRef} />);
 
   await act(async () => editorRef.current?.focusAtEnd());
-  const link = page.getByRole("link", { name: "View cited assistant text: hello" });
+  const link = page.getByRole("link", { name: "View cited text: hello" });
   await link.click();
   await userEvent.keyboard("x");
 

@@ -256,13 +256,13 @@ it("links queued assistant quotes to their source and preserves the citation whe
     ],
   });
 
-  const commentedChip = page.getByRole("link", { name: `View cited assistant text: ${comment}` });
+  const commentedChip = page.getByRole("link", { name: `View cited text: ${comment}` });
   await expect.element(commentedChip).toBeVisible();
   expect(commentedChip.element().getAttribute("href")).toMatch(
     /^\/environment%3Alinked\/thread%3Atest#assistant-citation=/,
   );
   await expect
-    .element(page.getByRole("link", { name: `View cited assistant text: ${quotedText}` }))
+    .element(page.getByRole("link", { name: `View cited text: ${quotedText}` }))
     .toBeVisible();
   await expect
     .element(
