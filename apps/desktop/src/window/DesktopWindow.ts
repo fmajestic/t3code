@@ -158,6 +158,8 @@ export class DesktopWindow extends Context.Service<
     readonly revealThreadPopout: (name: string) => Effect.Effect<void>;
     readonly runMainContentsCommand: (command: MainWindowContentsCommand) => Effect.Effect<void>;
     readonly syncAppearance: Effect.Effect<void>;
+    readonly quitShortcutDisabled: Effect.Effect<boolean>;
+    readonly setQuitShortcutDisabled: (disabled: boolean) => Effect.Effect<void>;
   }
 >()("@t3tools/desktop/window/DesktopWindow") {}
 
@@ -432,6 +434,10 @@ export const make = Effect.gen(function* () {
   // process and state. One IPC call from the app's top frame buys one window with that name.
   const allowedThreadPopoutNames = new Set<string>();
   const threadPopouts = new Map<string, Electron.BrowserWindow>();
+  let quitShortcutDisabled = yield* clientSettings.get.pipe(
+    Effect.map(Option.exists((settings) => settings.confirmQuit === "off")),
+    Effect.orElseSucceed(() => false),
+  );
 
   const dismissConnectingSplash = Effect.gen(function* () {
     const splash = yield* Ref.getAndSet(splashWindowRef, Option.none());
@@ -871,6 +877,7 @@ export const make = Effect.gen(function* () {
             }),
           ),
         ),
+      isDisabled: () => quitShortcutDisabled,
       notify: (hint) => {
         if (!window.isDestroyed()) {
           window.webContents.send(QUIT_SHORTCUT_CHANNEL, hint);
@@ -1336,6 +1343,13 @@ export const make = Effect.gen(function* () {
   });
 
   return DesktopWindow.of({
+    quitShortcutDisabled: Effect.sync(() => quitShortcutDisabled),
+    setQuitShortcutDisabled: Effect.fn("desktop.window.setQuitShortcutDisabled")(
+      (disabled: boolean) =>
+        Effect.sync(() => {
+          quitShortcutDisabled = disabled;
+        }),
+    ),
     createMain: createMain.pipe(Effect.flatMap(requireWindow)),
     ensureMain: ensureMain.pipe(Effect.flatMap(requireWindow)),
     revealOrCreateMain,

@@ -1050,7 +1050,9 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/general",
     searchTerms: [
       msg("Confirmations"),
-      msg("confirmation desktop app exit direct hold double click press twice"),
+      msg(
+        "confirmation desktop app exit direct hold double click press twice off disable terminal ctrl+q",
+      ),
     ],
     desktopOnly: true,
   },
