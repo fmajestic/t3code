@@ -3369,7 +3369,9 @@ const countPayloadFiles = Effect.fn("desktopArtifact.countPayloadFiles")(functio
       const entryPath = path.join(directory, name);
       const kind = yield* resolveEntryType(fs, entryPath, type);
       if (kind === "Directory") {
-        pendingDirectories.push(entryPath);
+        // Built on Windows, the fork ships server-compile-cache, which upstream's Linux build skips.
+        // It holds a file per server chunk, so its size follows the bundler and not the payload layout.
+        if (name !== "server-compile-cache") pendingDirectories.push(entryPath);
       } else if (kind === "File") {
         count += 1;
       }
