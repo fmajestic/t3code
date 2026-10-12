@@ -9,15 +9,17 @@ import { useNavigate } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { T } from "gt-react";
 import { PanelRightIcon } from "lucide-react";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 
 import type { DraftId } from "../../composerDraftStore";
 import { readLocalStorageValue, writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import { getClientSettings } from "../../hooks/useSettings";
+import { FILE_FIND_SCOPE_ATTRIBUTE, isFileEditorFocused } from "../../lib/editableFocus";
 import { lazyPanel } from "../../lib/lazyPanel";
-import { useOwnerWindow } from "../../lib/ownerWindow";
+import { isElementOfAnyWindow, useOwnerWindow } from "../../lib/ownerWindow";
 import { rightPanelHostRef, useRightPanelStore } from "../../rightPanelStore";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { registerCommands } from "../../shortcuts/dispatcher";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import {
   closeThreadOverlay,
@@ -113,6 +115,59 @@ useRightPanelStore.subscribe((state, previous) => {
   }
 });
 
+const DIALOG_SELECTOR = "[data-file-preview-dialog]";
+
+/** The element whose own Mod+F handler searches the file the dialog shows. */
+function findKeyTarget(dialog: Element): HTMLElement | null {
+  for (const host of dialog.querySelectorAll("diffs-container")) {
+    const editor = host.shadowRoot?.querySelector<HTMLElement>('[contenteditable="true"]');
+    if (editor) return editor;
+  }
+  const scope = dialog.querySelector<HTMLElement>(`[${FILE_FIND_SCOPE_ATTRIBUTE}]`);
+  return scope?.querySelector<HTMLElement>("diffs-container") ?? scope;
+}
+
+/** Passes Mod+F to the file while focus is on the dialog's own controls, as when it opens. */
+function DialogFileFind() {
+  const view = useOwnerWindow();
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Registers the find shortcut while the dialog is open.
+  useEffect(
+    () =>
+      registerCommands(
+        {
+          "chat.find": (event) => {
+            const focused = event.target as Element;
+            const dialog = focused.closest(DIALOG_SELECTOR);
+            // Rendered Markdown registers its own find, which ignores the file tree.
+            if (
+              dialog?.querySelector("[data-markdown-find-row]") &&
+              !focused.closest("[data-file-browser-panel]")
+            ) {
+              return false;
+            }
+            // Claimed even with nothing to search, or thread find would open behind the dialog.
+            event.preventDefault();
+            event.stopPropagation();
+            const target = dialog && findKeyTarget(dialog);
+            target?.focus({ preventScroll: true });
+            target?.dispatchEvent(new KeyboardEvent(event.type, event));
+          },
+        },
+        {
+          view,
+          // Ahead of the chat, which takes the find shortcut while focus is in a dialog.
+          capture: true,
+          when: (event) =>
+            isElementOfAnyWindow(event.target) &&
+            event.target.closest(DIALOG_SELECTOR) !== null &&
+            !isFileEditorFocused(event.target),
+        },
+      ),
+    [view],
+  );
+  return null;
+}
+
 export function FilePreviewDialogHost(props: {
   readonly threadRef: ScopedThreadRef;
   /** Shown without the thread's side panel, as in a workflow run, so the panel needs its page. */
@@ -172,10 +227,12 @@ export function FilePreviewDialogHost(props: {
       <DialogPopup
         className="h-[min(85dvh,56rem)] max-w-5xl overflow-hidden"
         closeButtonSize="icon-xs"
+        data-file-preview-dialog
         finalFocus={() => refocusOpener(opener)}
       >
         {open ? (
           <>
+            <DialogFileFind />
             <DialogTitle className="sr-only" dir="ltr">
               {file.relativePath}
             </DialogTitle>

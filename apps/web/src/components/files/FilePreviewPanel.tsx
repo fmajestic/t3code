@@ -136,14 +136,13 @@ import {
 } from "./fileCommentAnnotations";
 import { clearFileEditorNativeSelection, installFileEditorDismissal } from "./fileEditorDismissal";
 import {
-  FILE_LINK_REVEAL_ATTRIBUTE,
   FILE_LINK_REVEAL_UNSAFE_CSS,
   FILE_SURFACE_SUBHEADER_CLASS,
   FileSurfaceAction,
   FileSurfaceFailure,
   FileSurfaceLoading,
 } from "./fileSurfaceChrome";
-import SourceFilePreview, { type ReadOnlySourceQuoteSelection } from "./ReadOnlySourcePreview";
+import type { ReadOnlySourceQuoteSelection } from "./ReadOnlySourcePreview";
 import {
   type FileLineSelectionRange,
   FileSelectionToolbar,
@@ -156,7 +155,8 @@ import {
 import LargeFilePreview from "./LargeFilePreview";
 import { countLineBreaks } from "./fullFileText";
 import { FULL_TEXT_MAX_BYTES } from "./largeTextProtocol";
-import { resolveCenteredFileLineScrollTop } from "./fileLineReveal";
+import ReadOnlyFileView from "./ReadOnlyFileView";
+import { resolveCenteredFileLineScrollTop, updateFileLinkReveal } from "./fileLineReveal";
 import { DiffCommentAnnotation } from "../diffs/DiffCommentAnnotation";
 import { useLongLineNotes } from "../diffs/StyledDiffCodeView";
 import { projectFileCacheKey } from "./fileContentRevision";
@@ -730,21 +730,6 @@ function resolveRevealLine(contents: string | undefined, line: number | null, co
   return lineCount >= line ? Math.max(1, line) : complete ? lineCount : null;
 }
 
-function updateFileLinkReveal(fileContainer: HTMLElement, line: number | null): void {
-  const root = fileContainer.shadowRoot ?? fileContainer;
-  for (const element of root.querySelectorAll<HTMLElement>(`[${FILE_LINK_REVEAL_ATTRIBUTE}]`)) {
-    element.removeAttribute(FILE_LINK_REVEAL_ATTRIBUTE);
-  }
-  if (line === null) return;
-
-  root
-    .querySelector<HTMLElement>(`[data-line="${line}"]`)
-    ?.setAttribute(FILE_LINK_REVEAL_ATTRIBUTE, "");
-  root
-    .querySelector<HTMLElement>(`[data-column-number="${line}"]`)
-    ?.setAttribute(FILE_LINK_REVEAL_ATTRIBUTE, "");
-}
-
 const REVEAL_MAX_ATTEMPTS = 30;
 /** Hold the reveal target against late focus/restoration scroll resets. */
 const REVEAL_GUARD_FRAMES = 20;
@@ -1023,9 +1008,9 @@ function WorkspaceSourcePreview({
   name,
   text,
   ...props
-}: Omit<ComponentProps<typeof SourceFilePreview>, "cacheKey"> & { cwd: string }) {
+}: Omit<ComponentProps<typeof ReadOnlyFileView>, "cacheKey"> & { cwd: string }) {
   const cacheKey = projectFileCacheKey(cwd, name, text);
-  return <SourceFilePreview {...props} name={name} text={text} cacheKey={cacheKey} />;
+  return <ReadOnlyFileView {...props} name={name} text={text} cacheKey={cacheKey} />;
 }
 
 interface EditableFileSurfaceProps {
