@@ -1,6 +1,15 @@
 import type { CodeViewItem, File as FileInstance, FileDiff, PostRenderPhase } from "@pierre/diffs";
 import type { FileOptions } from "@pierre/diffs/react";
-import { type ClipboardEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
+import {
+  type ClipboardEvent,
+  type KeyboardEvent,
+  type PointerEvent,
+  type RefObject,
+  type UIEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { StyledDiffCodeView } from "~/components/diffs/StyledDiffCodeView";
 import { useClientSettings } from "~/hooks/useSettings";
@@ -38,37 +47,9 @@ const READ_ONLY_SOURCE_UNSAFE_CSS = `${FILE_LINK_REVEAL_UNSAFE_CSS}
 }
 `;
 
-export default function ReadOnlySourcePreview(props: {
-  readonly name: string;
-  readonly text: string;
-  readonly cacheKey?: string;
-  readonly onPostRender?: FileOptions<unknown, undefined>["onPostRender"];
-  /** A preview's own wrap toggle; omitted follows the word wrap setting. */
-  readonly wordWrap?: boolean;
-  /** Files with more lines than this render without highlighting; omitted keeps Pierre's limit. */
-  readonly tokenizeMaxLength?: number;
-}) {
-  const resolvedTheme = useRenderedAppearance();
-  const diffThemeName = useDiffThemeName(resolvedTheme);
-  const defaultWordWrap = useClientSettings((settings) => settings.wordWrap);
-  const wordWrap = props.wordWrap ?? defaultWordWrap;
-  const { text, onPostRender } = props;
-  const wrapper = useRef<HTMLDivElement>(null);
+/** Keeps a selection across rows the virtualizer unmounts, and copies it from the file's text. */
+export function useSourceSelection(wrapper: RefObject<HTMLElement | null>, text: string) {
   const [selection] = useState(() => new SourceSelection());
-  // CodeView only re-renders a reused item when its version changes; bump it as streaming or
-  // refreshed files update text without remounting and losing scroll position.
-  const [sourceRevision, setSourceRevision] = useState({
-    text: props.text,
-    cacheKey: props.cacheKey,
-    version: 0,
-  });
-  if (sourceRevision.text !== props.text || sourceRevision.cacheKey !== props.cacheKey) {
-    setSourceRevision({
-      text: props.text,
-      cacheKey: props.cacheKey,
-      version: sourceRevision.version + 1,
-    });
-  }
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the document's selection, which only it reports
   useEffect(() => {
     const root = () => wrapper.current?.querySelector("diffs-container")?.shadowRoot;
@@ -89,33 +70,82 @@ export default function ReadOnlySourcePreview(props: {
       window.removeEventListener("pointerup", release, true);
       window.removeEventListener("pointercancel", release, true);
     };
-  }, [selection, text]);
-  const copySelection = (event: ClipboardEvent<HTMLDivElement>) => {
-    if (isEditableOrSearchTarget(event.nativeEvent)) return;
-    const root =
-      (event.target instanceof Element
-        ? event.target.closest("diffs-container")?.shadowRoot
-        : undefined) ?? wrapper.current?.querySelector("diffs-container")?.shadowRoot;
-    const copied = root ? selection.copy(root, text) : undefined;
-    if (copied === undefined) return;
-    event.clipboardData.setData("text/plain", copied);
-    event.preventDefault();
+  }, [selection, text, wrapper]);
+  return {
+    draw: (node: HTMLElement, phase: PostRenderPhase) => {
+      if (phase !== "unmount" && node.shadowRoot) selection.render(node.shadowRoot, text);
+    },
+    handlers: {
+      onCopy: (event: ClipboardEvent<HTMLElement>) => {
+        if (isEditableOrSearchTarget(event.nativeEvent)) return;
+        const root =
+          (event.target instanceof Element
+            ? event.target.closest("diffs-container")?.shadowRoot
+            : undefined) ?? wrapper.current?.querySelector("diffs-container")?.shadowRoot;
+        const copied = root ? selection.copy(root, text) : undefined;
+        if (copied === undefined) return;
+        event.clipboardData.setData("text/plain", copied);
+        event.preventDefault();
+      },
+      onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+        if (!isScopedSelectAllEvent(event) || isEditableTarget(event.nativeEvent)) return;
+        event.preventDefault();
+        const root = wrapper.current?.querySelector("diffs-container")?.shadowRoot;
+        const pre = root?.querySelector("pre");
+        if (!root || !pre || pre.childNodes.length === 0) return;
+        window.getSelection()?.selectAllChildren(pre);
+        selection.sync(root, text);
+      },
+      onPointerDown: (event: PointerEvent<HTMLElement>) => {
+        if (event.target instanceof Element && event.target.closest("[data-search-panel]")) return;
+        selection.press(event.button !== 0 || event.shiftKey);
+      },
+      // Scrolling unmounts rows, and a selection made in the same task has not been reported yet.
+      onScrollCapture: (event: UIEvent<HTMLElement>) => {
+        const root = event.currentTarget.querySelector("diffs-container")?.shadowRoot;
+        if (root) selection.sync(root, text);
+      },
+    },
   };
-  const selectAllSource = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!isScopedSelectAllEvent(event) || isEditableTarget(event.nativeEvent)) return;
-    event.preventDefault();
-    const root = wrapper.current?.querySelector("diffs-container")?.shadowRoot;
-    const pre = root?.querySelector("pre");
-    if (!root || !pre || pre.childNodes.length === 0) return;
-    window.getSelection()?.selectAllChildren(pre);
-    selection.sync(root, text);
-  };
+}
+
+export default function ReadOnlySourcePreview(props: {
+  readonly name: string;
+  readonly text: string;
+  readonly cacheKey?: string;
+  readonly onPostRender?: FileOptions<unknown, undefined>["onPostRender"];
+  /** A preview's own wrap toggle; omitted follows the word wrap setting. */
+  readonly wordWrap?: boolean;
+  /** Files with more lines than this render without highlighting; omitted keeps Pierre's limit. */
+  readonly tokenizeMaxLength?: number;
+}) {
+  const resolvedTheme = useRenderedAppearance();
+  const diffThemeName = useDiffThemeName(resolvedTheme);
+  const defaultWordWrap = useClientSettings((settings) => settings.wordWrap);
+  const wordWrap = props.wordWrap ?? defaultWordWrap;
+  const { onPostRender } = props;
+  const wrapper = useRef<HTMLDivElement>(null);
+  const selection = useSourceSelection(wrapper, props.text);
+  // CodeView only re-renders a reused item when its version changes; bump it as streaming or
+  // refreshed files update text without remounting and losing scroll position.
+  const [sourceRevision, setSourceRevision] = useState({
+    text: props.text,
+    cacheKey: props.cacheKey,
+    version: 0,
+  });
+  if (sourceRevision.text !== props.text || sourceRevision.cacheKey !== props.cacheKey) {
+    setSourceRevision({
+      text: props.text,
+      cacheKey: props.cacheKey,
+      version: sourceRevision.version + 1,
+    });
+  }
   const drawSelection = (
     node: HTMLElement,
     instance: FileInstance<unknown, undefined> | FileDiff<unknown, undefined>,
     phase: PostRenderPhase,
   ) => {
-    if (phase !== "unmount" && node.shadowRoot) selection.render(node.shadowRoot, text);
+    selection.draw(node, phase);
     if (onPostRender && "file" in instance) return onPostRender(node, instance, phase);
   };
   const items: CodeViewItem<unknown>[] = [
@@ -135,17 +165,7 @@ export default function ReadOnlySourcePreview(props: {
       ref={wrapper}
       className="contents"
       aria-keyshortcuts="Space Shift+Space"
-      onCopy={copySelection}
-      onKeyDown={selectAllSource}
-      onPointerDown={(event) => {
-        if (event.target instanceof Element && event.target.closest("[data-search-panel]")) return;
-        selection.press(event.button !== 0 || event.shiftKey);
-      }}
-      // Scrolling unmounts rows, and a selection made in the same task has not been reported yet.
-      onScrollCapture={(event) => {
-        const root = event.currentTarget.querySelector("diffs-container")?.shadowRoot;
-        if (root) selection.sync(root, text);
-      }}
+      {...selection.handlers}
     >
       <StyledDiffCodeView<unknown>
         // Not keyed on the text: a file that grows or finishes downloading keeps its scroll position.

@@ -21,6 +21,7 @@ import { cn } from "~/lib/utils";
 import { resolveShortcutCommand } from "~/keybindings";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 import { observeResize } from "~/lib/observeResize";
+import { FILE_FIND_SCOPE_ATTRIBUTE } from "~/lib/editableFocus";
 import {
   FileSurfaceAction,
   FileSurfaceFailure,
@@ -720,6 +721,7 @@ export default function PdfViewer(props: {
           tabIndex={0}
           aria-keyshortcuts="Space Shift+Space"
           data-workspace-focus-default
+          {...{ [FILE_FIND_SCOPE_ATTRIBUTE]: "" }}
           className={cn(
             "relative min-h-0 min-w-0 w-full flex-1 overflow-auto scrollbar-gutter-stable bg-muted/40",
             !ready && "flex flex-col",
