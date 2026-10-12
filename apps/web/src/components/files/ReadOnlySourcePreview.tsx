@@ -1,6 +1,13 @@
 import type { CodeViewItem, File as FileInstance, FileDiff, PostRenderPhase } from "@pierre/diffs";
-import type { FileOptions } from "@pierre/diffs/react";
-import { type ClipboardEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
+import type { CodeViewHandle, FileOptions } from "@pierre/diffs/react";
+import {
+  type ClipboardEvent,
+  type KeyboardEvent,
+  type Ref,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { StyledDiffCodeView } from "~/components/diffs/StyledDiffCodeView";
 import { useClientSettings } from "~/hooks/useSettings";
@@ -8,6 +15,7 @@ import { useRenderedAppearance } from "~/hooks/useTheme";
 import { useDiffThemeName } from "~/lib/diffRendering";
 import { isElementOfAnyWindow } from "~/lib/ownerWindow";
 import { PREFERRED_HIGHLIGHTER } from "~/lib/syntaxHighlighting";
+import { cn } from "~/lib/utils";
 
 import { FILE_LINK_REVEAL_UNSAFE_CSS, isScopedSelectAllEvent } from "./fileSurfaceChrome";
 import {
@@ -63,6 +71,8 @@ export default function ReadOnlySourcePreview(props: {
   /** Files with more lines than this render without highlighting; omitted keeps Pierre's limit. */
   readonly tokenizeMaxLength?: number;
   readonly onQuoteSelection?: (selection: ReadOnlySourceQuoteSelection) => void;
+  readonly viewerRef?: Ref<CodeViewHandle<unknown, undefined>>;
+  readonly className?: string;
 }) {
   const resolvedTheme = useRenderedAppearance();
   const diffThemeName = useDiffThemeName(resolvedTheme);
@@ -210,7 +220,8 @@ export default function ReadOnlySourcePreview(props: {
         <StyledDiffCodeView<unknown>
           // Mounts after the diff worker pool is ready, which can be after this component commits.
           containerRef={setScrollContainer}
-          className="file-preview-virtualizer min-h-0 flex-1 overflow-auto"
+          {...(props.viewerRef ? { viewerRef: props.viewerRef } : {})}
+          className={cn("file-preview-virtualizer min-h-0 flex-1 overflow-auto", props.className)}
           items={items}
           unsafeCSSExtra={READ_ONLY_SOURCE_UNSAFE_CSS}
           options={{
