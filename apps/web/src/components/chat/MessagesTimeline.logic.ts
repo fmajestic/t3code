@@ -42,6 +42,7 @@ import {
   workEntryFileAction,
   workEntryFileLabel,
   toolGroupSummaryKind,
+  contextCompactionDuration,
   contextCompactionTokenCounts,
   workEntriesViewedImages,
   type ToolGroupSummaryKind,
@@ -688,6 +689,7 @@ type MessagesTimelineRowContent =
       createdAt: string;
       label: string;
       tokenCounts: ReturnType<typeof contextCompactionTokenCounts>;
+      duration: string | null;
       active: boolean;
       /** Replaces "Context compacted" when T3 Code compacted without being asked. */
       title?: string;
@@ -696,6 +698,8 @@ type MessagesTimelineRowContent =
       failed?: true;
       /** The provider's reason, when a failed compaction gave one. */
       failure?: string;
+      runningSince: string | null;
+      runningTokenCount: number | null;
     }
   | {
       kind: "message";
@@ -2484,6 +2488,9 @@ export function deriveMessagesTimelineRows(
         compaction.status !== "cancelled" &&
         compaction.status !== "interrupted" &&
         !isOrchestrationV2WorkActive(compaction.status);
+      // An idle compaction keeps its reason as the label instead of the running count.
+      const running =
+        active && reason === undefined && timelineEntry.entry.toolLifecycleStatus === "inProgress";
       nextRows.push({
         kind: "context-compaction",
         id: timelineEntry.id,
@@ -2499,7 +2506,13 @@ export function deriveMessagesTimelineRows(
           compaction?.type === "compaction"
             ? contextCompactionTokenCounts(compaction, input.locale)
             : null,
+        duration: compaction?.type === "compaction" ? contextCompactionDuration(compaction) : null,
         active,
+        runningSince: running ? timelineEntry.createdAt : null,
+        runningTokenCount:
+          running && compaction?.type === "compaction"
+            ? (compaction.beforeTokenCount ?? null)
+            : null,
       });
       continue;
     }
@@ -2787,7 +2800,10 @@ export function deriveMessagesTimelineRows(
               : resolve(msg("Compacting context"))
             : resolve(msg("Context compaction")),
           tokenCounts: null,
+          duration: null,
           active: pending,
+          runningSince: pending && !reason ? timelineEntry.createdAt : null,
+          runningTokenCount: null,
         });
       }
       continue;

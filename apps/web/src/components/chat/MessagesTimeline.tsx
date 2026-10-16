@@ -128,6 +128,7 @@ import { type TimestampFormat } from "@t3tools/contracts/settings";
 import { type HandoffTimelineRun } from "./V2LifecycleRow";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
 
+import { compactingLabel } from "@t3tools/client-runtime/work-log/presentation";
 import { forwardWheelToTimeline } from "./timelineMinimapWheel";
 import { TimelineMinimap } from "./TimelineMinimap";
 import {
@@ -144,6 +145,7 @@ import {
   WorkGroupSection,
   WorkingTimelineRow,
   WorkDisclosure,
+  WorkingTimer,
   ThinkingTimelineRow,
   LiveWorkEntryTimelineRow,
   WorkGroupToggleTimelineRow,
@@ -299,6 +301,8 @@ interface MessagesTimelineProps {
   awaitingUser?: "approval" | "input" | null;
   /** Which request is waiting, so a second one of the same kind is announced too. */
   awaitingRequestId?: string | null;
+  /** Context usage while any compaction runs; null otherwise so token updates don't rerender rows. */
+  compactingTokenCount?: number | null;
   footer?: ReactNode;
   /** A transient line in the timeline's existing end padding. */
   footerStatus?: ReactNode;
@@ -444,6 +448,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   isCompacting = false,
   awaitingUser = null,
   awaitingRequestId = null,
+  compactingTokenCount = null,
   listRef,
   timelineEntries,
   findOpen = false,
@@ -1564,6 +1569,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const activityState: TimelineRowActivityState = {
     isWorking,
     isCompacting: compactionAwaitingRow,
+    compactingTokenCount,
     isRevertingCheckpoint,
     backgroundWorktreeSetup,
     awaitingUser: awaitingUser !== null,
@@ -2269,6 +2275,8 @@ function ContextCompactionTimelineRow({
   row: Extract<TimelineRow, { kind: "context-compaction" }>;
 }) {
   const gt = useGT();
+  const m = useMessages();
+  const { compactingTokenCount } = use(TimelineRowActivityCtx);
   const label =
     row.title && row.compacted
       ? row.tokenCounts
@@ -2278,7 +2286,14 @@ function ContextCompactionTimelineRow({
   const Icon = row.failed ? CircleAlertIcon : Minimize2Icon;
   const content = (
     <>
-      {row.tokenCounts ? (
+      {row.runningSince ? (
+        <span>
+          <T>
+            <Var>{compactingLabel(row.runningTokenCount ?? compactingTokenCount, m)}</Var> for{" "}
+            <WorkingTimer createdAt={row.runningSince} />
+          </T>
+        </span>
+      ) : row.tokenCounts ? (
         <>
           {row.title ? (
             <T>
@@ -2293,6 +2308,7 @@ function ContextCompactionTimelineRow({
               <Var>{row.tokenCounts.after}</Var> tokens
             </T>
           )}
+          {row.duration ? ` ${gt`in ${{ duration: row.duration }}`}` : null}
         </>
       ) : (
         label

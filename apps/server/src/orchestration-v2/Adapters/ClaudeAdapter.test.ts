@@ -6191,7 +6191,12 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
         });
         yield* h.runtime.compactThread!(input);
         yield* h.claude.emitAll([
-          F.compactBoundary({ trigger: "manual", pre_tokens: 1500, post_tokens: 400 }),
+          F.compactBoundary({
+            trigger: "manual",
+            pre_tokens: 1500,
+            post_tokens: 400,
+            duration_ms: 15_550,
+          }),
           F.result({
             result: "Compacted conversation.",
             modelUsage: {
@@ -6216,6 +6221,13 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
           afterTokenCount: 400,
           status: "completed",
         });
+        assert.equal(
+          compaction?.completedAt && compaction.startedAt
+            ? DateTime.toEpochMillis(compaction.completedAt) -
+                DateTime.toEpochMillis(compaction.startedAt)
+            : null,
+          15_550,
+        );
         const windows = h.harness
           .eventsOf("provider_turn.updated")
           .flatMap((e) => (e.providerTurn.tokenUsage ? [e.providerTurn.tokenUsage.maxTokens] : []));
