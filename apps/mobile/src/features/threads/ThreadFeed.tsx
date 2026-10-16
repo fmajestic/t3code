@@ -76,6 +76,10 @@ import {
   resolveUserMessageFileCards,
   resolveUserMessagePresentation,
 } from "@t3tools/client-runtime/user-message";
+import {
+  type RunContextGrowth,
+  runContextGrowthLabel,
+} from "@t3tools/client-runtime/run-context-growth";
 import { canForkProjectedAssistantItem } from "@t3tools/client-runtime/state/thread-workflows";
 import type { WorkflowOpening } from "@t3tools/client-runtime/state/subagentRuntime";
 import {
@@ -467,6 +471,7 @@ export interface ThreadFeedProps {
   readonly footer?: ReactNode;
   readonly contentPresentation: ThreadContentPresentation;
   readonly latestRun: ThreadFeedLatestRun | null;
+  readonly contextGrowthByRunId?: ReadonlyMap<RunId, RunContextGrowth>;
   readonly activeWorkStartedAt: string | null;
   readonly runlessWorkActive?: boolean;
   readonly listRef: RefObject<LegendListRef | null>;
@@ -2112,6 +2117,7 @@ function renderFeedEntry(
     | "threadId"
     | "workspaceRoot"
     | "worktreeSetup"
+    | "contextGrowthByRunId"
   > & {
     /** The fold row of the turn the worktree setup handed off to. */
     readonly setupFoldRowId: string | null;
@@ -2119,6 +2125,8 @@ function renderFeedEntry(
     readonly onOpenSetupDetails: () => void;
     readonly pendingFoldMessageId: string | null;
     readonly formatMessageTime: (input: string) => string;
+    /** Runs whose growth shows on their run fold instead of the terminal message. */
+    readonly foldedRunIds: ReadonlySet<RunId>;
     readonly copiedRowId: string | null;
     readonly expandedWorkRows: Record<string, boolean>;
     readonly workRowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
@@ -2202,6 +2210,7 @@ function renderFeedEntry(
   }
 
   if (entry.type === "run-fold") {
+    const contextGrowth = props.contextGrowthByRunId?.get(entry.runId);
     return (
       <View className="mb-1 flex-row items-center border-b border-border-subtle px-2">
         {entry.workingSince ? (
@@ -2221,6 +2230,11 @@ function renderFeedEntry(
             iconColor={iconSubtleColor}
           />
         )}
+        {contextGrowth ? (
+          <Text className="font-t3-medium text-sm tabular-nums text-foreground-muted">
+            {runContextGrowthLabel(contextGrowth, m)}
+          </Text>
+        ) : null}
         {props.worktreeSetup && entry.id === props.setupFoldRowId ? (
           <WorktreeSetupFoldChip
             {...props.worktreeSetup}
@@ -2435,6 +2449,10 @@ function renderFeedEntry(
       props.terminalAssistantMessageIds.has(message.id) &&
       !assistantTurnStillInProgress &&
       !message.streaming;
+    const assistantContextGrowth =
+      showAssistantMeta && message.runId && !props.foldedRunIds.has(message.runId)
+        ? props.contextGrowthByRunId?.get(message.runId)
+        : undefined;
 
     if (isUser && props.workflowOpening?.messageId === message.id) {
       return (
@@ -2868,6 +2886,11 @@ function renderFeedEntry(
         />
         {showAssistantMeta ? (
           <View className="mt-1 flex-row items-center gap-1">
+            {assistantContextGrowth ? (
+              <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
+                {runContextGrowthLabel(assistantContextGrowth, m)}
+              </Text>
+            ) : null}
             <CopyTextButton
               accessibilityLabel={m(msg("Copy message"))}
               text={renderedText}
@@ -4469,6 +4492,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     historyLeadingItemId,
     historyLoading,
   ]);
+  const foldedRunIds = new Set(
+    presentedFeed.flatMap((entry) => (entry.type === "run-fold" ? [entry.runId] : [])),
+  );
   const failedRunIds = failedFeedRunIds(props.feed, props.latestRun);
   const terminalAssistantMessageIds = (() => {
     const terminalIdsByTurn = new Map<RunId, string>();
@@ -4941,6 +4967,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             skills: props.skills,
             workspaceRoot: props.workspaceRoot,
             workflowOpening,
+            contextGrowthByRunId: props.contextGrowthByRunId,
+            foldedRunIds,
           })}
           {props.worktreeSetup && info.index === setupAnchorIndex ? (
             <WorktreeSetupCard
