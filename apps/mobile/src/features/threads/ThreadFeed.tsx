@@ -80,6 +80,10 @@ import {
   splitUserMessageFileQuotes,
   withoutVoiceReferences,
 } from "@t3tools/client-runtime/user-message";
+import {
+  type RunContextGrowth,
+  runContextGrowthLabel,
+} from "@t3tools/client-runtime/run-context-growth";
 import { canForkProjectedAssistantItem } from "@t3tools/client-runtime/state/thread-workflows";
 import type { WorkflowOpening } from "@t3tools/client-runtime/state/subagentRuntime";
 import {
@@ -491,6 +495,7 @@ export interface ThreadFeedProps {
   readonly footer?: ReactNode;
   readonly contentPresentation: ThreadContentPresentation;
   readonly latestRun: ThreadFeedLatestRun | null;
+  readonly contextGrowthByRunId?: ReadonlyMap<RunId, RunContextGrowth>;
   readonly activeWorkStartedAt: string | null;
   readonly runlessWorkActive?: boolean;
   readonly listRef: RefObject<LegendListRef | null>;
@@ -2169,6 +2174,7 @@ type AssistantMessageRowProps = {
   readonly attachments: ReadonlyArray<ChatAttachment>;
   readonly showAssistantMeta: boolean;
   readonly failedRun: boolean;
+  readonly contextGrowth: RunContextGrowth | undefined;
   readonly markdownContentWidth: number;
   readonly markdownStyles: MarkdownStyleSet;
   readonly markdownLinkHandlers: MarkdownLinkHandlers;
@@ -2241,6 +2247,11 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
       />
       {showAssistantMeta ? (
         <View className="mt-1 flex-row items-center gap-1">
+          {props.contextGrowth ? (
+            <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
+              {runContextGrowthLabel(props.contextGrowth, m)}
+            </Text>
+          ) : null}
           <CopyTextButton
             accessibilityLabel={m(msg("Copy message"))}
             text={renderedText}
@@ -2309,6 +2320,7 @@ function renderFeedEntry(
     | "threadId"
     | "workspaceRoot"
     | "worktreeSetup"
+    | "contextGrowthByRunId"
   > & {
     /** The fold row of the turn the worktree setup handed off to. */
     readonly setupFoldRowId: string | null;
@@ -2316,6 +2328,8 @@ function renderFeedEntry(
     readonly onOpenSetupDetails: () => void;
     readonly pendingFoldMessageId: string | null;
     readonly formatMessageTime: (input: string) => string;
+    /** Runs whose growth shows on their run fold instead of the terminal message. */
+    readonly foldedRunIds: ReadonlySet<RunId>;
     readonly copiedRowId: string | null;
     readonly expandedWorkRows: Record<string, boolean>;
     readonly workRowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
@@ -2413,6 +2427,7 @@ function renderFeedEntry(
           : m(
               msg`${plural({ count }, { one: part`${{ count }} agent`, other: part`${{ count }} agents` })}`,
             );
+    const contextGrowth = props.contextGrowthByRunId?.get(entry.runId);
     return (
       <View className="mb-1 flex-row items-center border-b border-border-subtle px-2">
         {entry.agentsOnly ? null : entry.workingSince && !entry.agents ? (
@@ -2434,6 +2449,11 @@ function renderFeedEntry(
             iconColor={iconSubtleColor}
           />
         )}
+        {contextGrowth ? (
+          <Text className="font-t3-medium text-sm tabular-nums text-foreground-muted">
+            {runContextGrowthLabel(contextGrowth, m)}
+          </Text>
+        ) : null}
         {agentsLabel ? (
           <Pressable
             accessibilityRole="button"
@@ -2677,6 +2697,10 @@ function renderFeedEntry(
       props.terminalAssistantMessageIds.has(message.id) &&
       !assistantTurnStillInProgress &&
       !message.streaming;
+    const assistantContextGrowth =
+      showAssistantMeta && message.runId && !props.foldedRunIds.has(message.runId)
+        ? props.contextGrowthByRunId?.get(message.runId)
+        : undefined;
 
     if (isUser && props.workflowOpening?.messageId === message.id) {
       return (
@@ -3101,6 +3125,7 @@ function renderFeedEntry(
         attachments={attachments}
         showAssistantMeta={showAssistantMeta}
         failedRun={Boolean(message.runId && props.failedRunIds.has(message.runId))}
+        contextGrowth={assistantContextGrowth}
         markdownContentWidth={props.markdownContentWidth}
         markdownStyles={styles}
         markdownLinkHandlers={props.markdownLinkHandlers}
@@ -4853,6 +4878,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     historyLeadingItemId,
     historyLoading,
   ]);
+  const foldedRunIds = new Set(
+    presentedFeed.flatMap((entry) => (entry.type === "run-fold" ? [entry.runId] : [])),
+  );
   const terminalAssistantMessageIds = (() => {
     const terminalIdsByTurn = new Map<RunId, string>();
     for (const entry of props.feed) {
@@ -5328,6 +5356,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             skills: props.skills,
             workspaceRoot: props.workspaceRoot,
             workflowOpening,
+            contextGrowthByRunId: props.contextGrowthByRunId,
+            foldedRunIds,
           })}
           {props.worktreeSetup && info.index === setupAnchorIndex ? (
             <WorktreeSetupCard

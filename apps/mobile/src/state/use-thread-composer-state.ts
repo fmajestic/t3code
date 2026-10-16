@@ -20,6 +20,10 @@ import {
 import { orchestrationEnvironment } from "./orchestration";
 import { useEnvironmentQuery } from "./query";
 import {
+  deriveRunContextGrowth,
+  sameRunContextGrowthMap,
+} from "@t3tools/client-runtime/run-context-growth";
+import {
   canResumeThread,
   deriveProviderSubagentStatus,
   deriveProviderExtensionStatuses,
@@ -230,6 +234,8 @@ export function useThreadDraftForThread(input: {
   };
 }
 
+const EMPTY_CONTEXT_GROWTH: ReturnType<typeof deriveRunContextGrowth> = new Map();
+
 export function useThreadComposerState(input: {
   readonly workspaceMissing?: boolean;
   /** Forks the thread into a side chat that gets `message`; resolves false when it did not start. */
@@ -315,6 +321,15 @@ export function useThreadComposerState(input: {
       messages: selectedThreadMessages,
     });
   }, [hasAcknowledgedForThread, selectedThreadKey, selectedThreadSequence, selectedThreadMessages]);
+  const derivedContextGrowth = selectedThreadProjection
+    ? deriveRunContextGrowth(selectedThreadProjection.projection)
+    : EMPTY_CONTEXT_GROWTH;
+  // Live usage reports replace providerTurns without changing any settled run's growth.
+  const [selectedThreadContextGrowth, setSelectedThreadContextGrowth] =
+    useState(derivedContextGrowth);
+  if (!sameRunContextGrowthMap(selectedThreadContextGrowth, derivedContextGrowth)) {
+    setSelectedThreadContextGrowth(derivedContextGrowth);
+  }
 
   const preferencesResult = useAtomValue(mobilePreferencesAtom);
   const followUpBehavior = AsyncResult.isSuccess(preferencesResult)
@@ -1081,6 +1096,7 @@ export function useThreadComposerState(input: {
     promptSuggestion,
     feedbackSubmissions,
     dismissFeedback,
+    selectedThreadContextGrowth,
     selectedThreadActivityRun,
     selectedThreadAnnouncedRun,
     selectedThreadDetailBehindShell,
