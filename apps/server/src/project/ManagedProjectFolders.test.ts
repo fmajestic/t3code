@@ -31,6 +31,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
+import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import * as ProjectEnrichmentService from "./ProjectEnrichmentService.ts";
 import * as ProjectFaviconResolver from "./ProjectFaviconResolver.ts";
@@ -270,7 +271,7 @@ it.effect("recreates the Scratch folder after it is deleted", () =>
   ),
 );
 
-it.effect("gives each Scratch thread its own folder, named from its message", () =>
+it.effect("gives each Scratch thread its own repository, named from its message", () =>
   withScratch(() =>
     Effect.gen(function* () {
       const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
@@ -307,7 +308,9 @@ it.effect("gives each Scratch thread its own folder, named from its message", ()
         assert.equal(path.dirname(folder), root);
         assert.match(path.basename(folder), /^\d{4}-\d{2}-\d{2}-convert-these-pngs-to-webp-/);
         assert.isTrue(yield* fileSystem.exists(folder));
+        assert.isTrue(yield* fileSystem.exists(path.join(folder, ".git")));
       }
+      assert.deepEqual(yield* WorkspaceFolders.discoverFolders(root), []);
 
       const pasted = Option.getOrThrow(
         yield* scratch.folderForThread({
@@ -353,7 +356,7 @@ it.effect("leaves threads in other projects alone", () =>
         text: "Hello",
       });
       assert.isTrue(Option.isNone(folder));
-      assert.deepEqual(yield* fileSystem.readDirectory(yield* requireRoot), []);
+      assert.deepEqual(yield* fileSystem.readDirectory(yield* requireRoot), ["t3.json"]);
       assert.isTrue(yield* scratch.isScratchProject(scratchId));
       assert.isFalse(yield* scratch.isScratchProject(other.id));
     }),

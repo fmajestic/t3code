@@ -4,6 +4,7 @@ import {
   type GitManagerServiceError,
   ProjectId,
   type ProjectScript,
+  T3_PROJECT_FILE_NAME,
   type ThreadId,
   VcsProcessSpawnError,
 } from "@t3tools/contracts";
@@ -304,10 +305,25 @@ const make = Effect.gen(function* () {
     ),
   );
 
+  // Every scratch thread folder is a repository, and discovery would track them all as the No project's.
+  const scratchProjectFile = '{\n  "ignoreRepositories": ["."]\n}\n';
   const makeScratchFolder = (folder: string) =>
-    fileSystem
-      .makeDirectory(folder, { recursive: true })
-      .pipe(Effect.mapError((cause) => new ScratchFolderError({ folder, cause })));
+    fileSystem.makeDirectory(folder, { recursive: true }).pipe(
+      Effect.mapError((cause) => new ScratchFolderError({ folder, cause })),
+      Effect.andThen(
+        fileSystem
+          .writeFileString(path.join(folder, T3_PROJECT_FILE_NAME), scratchProjectFile, {
+            flag: "wx",
+          })
+          .pipe(
+            Effect.catchIf(
+              (error) => error.reason._tag === "AlreadyExists",
+              () => Effect.void,
+            ),
+            Effect.ignore({ log: true }),
+          ),
+      ),
+    );
 
   const ensureScratchProject: ManagedProjectFolders["Service"]["ensureScratchProject"] = Effect.gen(
     function* () {
@@ -380,7 +396,7 @@ const make = Effect.gen(function* () {
       path.join(root.value, [date, words, idPart].filter(Boolean).join("-"));
     yield* makeScratchFolder(root.value);
     const fullFolder = folderFor(id);
-    return yield* claimFreeFolder(
+    const claimed = yield* claimFreeFolder(
       (attempt) =>
         attempt === 1
           ? Effect.succeedSome(folderFor(id.slice(-8)))
@@ -392,6 +408,18 @@ const make = Effect.gen(function* () {
               ),
       (folder, cause) => new ScratchFolderError({ folder, cause }),
     );
+    // Checkpoints need a repository, and without them the thread cannot be rewound.
+    if (Option.isSome(claimed)) {
+      yield* git
+        .execute({
+          operation: "ManagedProjectFolders.initScratch",
+          cwd: claimed.value,
+          args: ["init", "--quiet"],
+          timeoutMs: 10_000,
+        })
+        .pipe(Effect.ignore({ log: true }));
+    }
+    return claimed;
   });
 
   const namedProjectsRoot = path.resolve(config.baseDir, "projects");
