@@ -10,6 +10,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import type { ToolCallVisibility } from "@t3tools/contracts/settings";
+import * as DateTime from "effect/DateTime";
 import {
   resolveT3McpSummaryAction,
   resolveT3McpToolDefinition,
@@ -21,6 +22,7 @@ import { resolveMediaSource } from "@t3tools/client-runtime/media-source";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { viewedImagePreviewPath } from "@t3tools/shared/mediaPreview";
 import { formatTokens } from "@t3tools/shared/usageFormat";
+import { formatDuration } from "@t3tools/shared/orchestrationTiming";
 import {
   classifyToolActivity,
   collectToolFilePaths,
@@ -59,13 +61,22 @@ export function toolItemForDisplay(item: OrchestrationV2TurnItem): Orchestration
   }
 }
 
+export function compactingLabel(
+  tokenCount: number | null | undefined,
+  resolve: M = mFallback,
+): string {
+  return tokenCount
+    ? resolve(msg`Compacting ${{ tokens: formatTokens(tokenCount) }} tokens`)
+    : resolve(msg("Compacting context"));
+}
+
 type CompactionLabelItem = Pick<
   Extract<OrchestrationV2TurnItem, { type: "compaction" }>,
-  "status" | "beforeTokenCount" | "afterTokenCount"
+  "status" | "beforeTokenCount" | "afterTokenCount" | "startedAt" | "completedAt"
 >;
 
 export function contextCompactionTokenCounts(
-  item: CompactionLabelItem,
+  item: Pick<CompactionLabelItem, "status" | "beforeTokenCount" | "afterTokenCount">,
 ): { readonly before: string; readonly after: string } | null {
   if (
     item.status === "running" ||
@@ -77,17 +88,37 @@ export function contextCompactionTokenCounts(
   return { before: formatTokens(item.beforeTokenCount), after: formatTokens(item.afterTokenCount) };
 }
 
+export function contextCompactionDuration(
+  item: Pick<CompactionLabelItem, "startedAt" | "completedAt">,
+): string | null {
+  const durationMs =
+    item.startedAt !== null && item.completedAt !== null
+      ? DateTime.toEpochMillis(item.completedAt) - DateTime.toEpochMillis(item.startedAt)
+      : 0;
+  // Adapters that never observe the start stamp startedAt = completedAt.
+  return durationMs >= 1_000 ? formatDuration(durationMs) : null;
+}
+
 export function contextCompactionLabel(item: CompactionLabelItem, resolve: M = mFallback): string {
   if (item.status === "failed") return resolve(msg("Context compaction failed"));
   if (item.status === "cancelled" || item.status === "interrupted")
     return resolve(msg("Context compaction stopped"));
-  if (isOrchestrationV2WorkActive(item.status)) return resolve(msg("Compacting context"));
+  if (isOrchestrationV2WorkActive(item.status))
+    return compactingLabel(item.beforeTokenCount, resolve);
   const tokens = contextCompactionTokenCounts(item);
-  return tokens
-    ? resolve(
-        msg`Context compacted ${{ before: tokens.before }} → ${{ after: tokens.after }} tokens`,
-      )
-    : resolve(msg("Context compacted"));
+  const duration = contextCompactionDuration(item);
+  if (tokens && duration) {
+    return resolve(
+      msg`Context compacted ${{ before: tokens.before }} → ${{ after: tokens.after }} tokens in ${{ duration }}`,
+    );
+  }
+  if (tokens) {
+    return resolve(
+      msg`Context compacted ${{ before: tokens.before }} → ${{ after: tokens.after }} tokens`,
+    );
+  }
+  if (duration) return resolve(msg`Context compacted in ${{ duration }}`);
+  return resolve(msg("Context compacted"));
 }
 
 export interface WorkLogPresentationEntry {
