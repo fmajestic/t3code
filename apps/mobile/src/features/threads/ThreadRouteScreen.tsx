@@ -1667,6 +1667,7 @@ function ThreadRouteContent(
         pendingCreationMessage={selectedThreadCreation?.message ?? null}
         pendingHandoff={composer.pendingHandoff}
         activityRun={composer.selectedThreadActivityRun}
+        contextGrowthByRunId={composer.selectedThreadContextGrowth}
         activeWorkStartedAt={
           creationState?.kind === "preparing" ||
           (worktreeSetup !== null && setupTurnStartedAt === null)
