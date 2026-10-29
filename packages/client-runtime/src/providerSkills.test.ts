@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   createProviderWorkspaceSnapshotRefreshAtomFamily,
   getProviderSkillsForSlashMenu,
+  getProviderSlashCommandsForSlashMenu,
   hasCompleteProviderWorkspaceSnapshot,
   isProviderWorkspaceSnapshotScanning,
   isSkillReloadCommand,
@@ -92,6 +93,26 @@ describe("isSkillReloadCommand", () => {
     expect(isSkillReloadCommand("/Reload-Plugins")).toBe(true);
     expect(isSkillReloadCommand("/reload-skills then use it")).toBe(false);
     expect(isSkillReloadCommand("reload-skills")).toBe(false);
+  });
+});
+
+describe("getProviderSlashCommandsForSlashMenu", () => {
+  it("drops every skill's command form, whether or not the skill is shown", () => {
+    const skills = [
+      { name: "grill-me", path: "/u/.claude/skills/grill-me/SKILL.md", enabled: true },
+      { name: "diagram-design:profile", path: "/p/profile/SKILL.md", enabled: true },
+      { name: "triage", path: "/u/.claude/skills/triage/SKILL.md", enabled: false },
+    ];
+    const slashCommands = [
+      { name: "compact" },
+      { name: "grill-me" },
+      { name: "diagram-design:profile" },
+      { name: "triage" },
+    ];
+
+    expect(getProviderSlashCommandsForSlashMenu(slashCommands, skills)).toEqual([
+      { name: "compact" },
+    ]);
   });
 });
 
