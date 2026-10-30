@@ -78,7 +78,7 @@ import {
   isTerminalSplitVerticalShortcut,
   isTerminalToggleShortcut,
   isThreadNavigationShortcut,
-  terminalDeleteShortcutData,
+  terminalCommandKeyData,
   terminalNavigationShortcutData,
 } from "../keybindings";
 import {
@@ -1220,13 +1220,13 @@ function TerminalSessionViewport({
           return false;
         }
 
-        const deleteData = terminalDeleteShortcutData(event);
-        if (deleteData !== null) {
+        const commandKeyData = terminalCommandKeyData(event);
+        if (commandKeyData !== null) {
           event.preventDefault();
           event.stopPropagation();
           void sendTerminalInput(
-            deleteData,
-            readMessages()(msg("Failed to delete terminal input")),
+            commandKeyData,
+            readMessages()(msg("Failed to send terminal input")),
           );
           return false;
         }
