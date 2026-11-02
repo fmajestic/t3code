@@ -3,7 +3,7 @@ import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "~/i18n/messages";
-import { resolveHour12 } from "~/timestampFormat";
+import { getDateTimeFormatter, resolveHour12 } from "~/timestampFormat";
 
 const NOTIFICATION_PREFERENCES = [
   ["notifyOnApproval", msg("approvals")],
@@ -52,11 +52,10 @@ export function mobileClientUpdatedAtLabel(
     ? resolve(msg("Update time unavailable"))
     : resolve(
         msg`Updated ${{
-          date: new Intl.DateTimeFormat(locale, {
-            dateStyle: "medium",
-            timeStyle: "short",
-            hour12: resolveHour12(timestampFormat),
-          }).format(date),
+          date: getDateTimeFormatter(
+            { dateStyle: "medium", timeStyle: "short", hour12: resolveHour12(timestampFormat) },
+            locale,
+          ).format(date),
         }}`,
       );
 }

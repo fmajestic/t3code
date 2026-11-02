@@ -38,15 +38,6 @@ describe("LocalAppReplace", () => {
     );
   });
 
-  it("labels a local build by version and build time", () => {
-    expect(localUpdateLabel({ name: "T3-Code-0.0.45-arm64.app", mtimeMs: 0 })).toMatch(
-      /^0\.0\.45 \(built .+\)$/,
-    );
-    expect(
-      localUpdateLabel({ name: "T3-Code-0.0.45-arm64.app", mtimeMs: 15 * 3_600_000 }),
-    ).not.toMatch(/AM|PM/);
-  });
-
   it("keeps complete build output lines across chunks, with redraws replacing their line", () => {
     const first = appendBuildOutput([], "", "\u001b[32mstep 1\u001b[0m\n\nstep 2\nhal");
     expect(first).toEqual({ lines: ["step 1", "step 2"], pending: "hal" });

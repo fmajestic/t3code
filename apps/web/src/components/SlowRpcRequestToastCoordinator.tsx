@@ -5,6 +5,7 @@ import { useClientSettings } from "../hooks/useSettings";
 import { m } from "../i18n/messages";
 import { type SlowRpcAckRequest, subscribeSlowRpcAckRequests } from "../rpc/requestLatencyState";
 import { toastManager } from "./ui/toast";
+import { getDateTimeFormatter } from "../timestampFormat";
 
 function describeSlowRequests(requests: ReadonlyArray<SlowRpcAckRequest>): string {
   const count = requests.length;
@@ -24,10 +25,12 @@ function describeSlowRequests(requests: ReadonlyArray<SlowRpcAckRequest>): strin
 }
 
 function formatStartedAt(startedAt: string, timestampFormat: TimestampFormat): string {
-  return new Date(startedAt).toLocaleTimeString(
-    undefined,
-    timestampFormat === "locale" ? undefined : { hour12: timestampFormat === "12-hour" },
-  );
+  return getDateTimeFormatter({
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    ...(timestampFormat === "locale" ? {} : { hour12: timestampFormat === "12-hour" }),
+  }).format(new Date(startedAt));
 }
 
 function SlowRequestDetails({ requests }: { requests: ReadonlyArray<SlowRpcAckRequest> }) {
