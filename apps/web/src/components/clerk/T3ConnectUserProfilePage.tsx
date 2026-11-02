@@ -31,6 +31,7 @@ import {
 import { m, type MessageResolver } from "../../i18n/messages";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { useT3ChatLink } from "./useT3ChatLink";
+import { getDateTimeFormatter } from "../../timestampFormat";
 
 function linkedAtLabel(
   value: string,
@@ -41,7 +42,7 @@ function linkedAtLabel(
   return Number.isNaN(linkedAt.getTime())
     ? resolve(msg("Link date unavailable"))
     : resolve(
-        msg`Linked ${{ date: new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(linkedAt) }}`,
+        msg`Linked ${{ date: getDateTimeFormatter({ dateStyle: "medium" }, locale).format(linkedAt) }}`,
       );
 }
 
