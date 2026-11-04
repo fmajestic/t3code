@@ -1,4 +1,5 @@
 import {
+  DEFAULT_TEXT_GENERATION_MODEL,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -18,6 +19,7 @@ import {
   getAppModelOptionsForInstance,
   resolveAppModelSelectionForInstance,
   resolveAppModelSelectionState,
+  retiredTextGenerationModel,
   resolveEffectiveDefaultModelSelection,
 } from "./modelSelection";
 
@@ -495,6 +497,37 @@ describe("instance-scoped model selection", () => {
     });
 
     expect(state.selectedModel).toBe(kimiModel);
+  });
+
+  it("falls back to the text generation default, not the chat default, for a removed model", () => {
+    const codex = provider({ instanceId: "codex", models: ["gpt-6-astra", "gpt-6-luna"] });
+    const providers = [
+      { ...codex, models: codex.models.map((m, i) => (i === 0 ? { ...m, isDefault: true } : m)) },
+    ];
+    const settings: UnifiedSettings = {
+      ...settingsWithProviderInstances(),
+      textGenerationModelSelection: createModelSelection(
+        ProviderInstanceId.make("codex"),
+        "gpt-5.6-luna",
+      ),
+    };
+
+    expect(resolveAppModelSelectionState(settings, providers).model).toBe(
+      DEFAULT_TEXT_GENERATION_MODEL,
+    );
+    expect(retiredTextGenerationModel(settings, providers)).toBe("gpt-5.6-luna");
+    expect(
+      retiredTextGenerationModel(
+        {
+          ...settings,
+          textGenerationModelSelection: createModelSelection(
+            ProviderInstanceId.make("codex"),
+            "gpt-6-luna",
+          ),
+        },
+        providers,
+      ),
+    ).toBeNull();
   });
 
   it("does not select a provider that cannot generate system text", () => {
