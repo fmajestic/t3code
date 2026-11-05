@@ -14,6 +14,7 @@ None right now.
 
 - **Cmd+. in the terminal**: on macOS, Cmd+. sends Esc followed by a period, the shell's insert-last-argument, so it works while Option types characters. It mirrors Ghostty's `keybind = cmd+period=esc:.`.
 - **"Continue with \<model\>" after a usage limit**: picking another model in the composer while a thread is stopped on a usage limit labels the resume button "Continue with \<model\>". Upstream merged resuming on the picked model in [#17867](https://github.com/pingdotgg/t3code/pull/17867) and closed [#16889](https://github.com/pingdotgg/t3code/pull/16889), which also had this label.
+- **Same-model handoffs read as a summary**: when a fork can't continue the provider's own session, such as a side chat opened while the parent is mid-turn, the new thread gets a summary on the same model. Its row in the thread reads "Context summarized", with "Forked while a turn was running" when that was the cause, instead of a model switch such as "Opus → Opus". Web, desktop and mobile.
 - **Quit shortcut off**: Settings > General > Quit shortcut has an Off mode, so Ctrl+Q (Cmd+Q on macOS) reaches the terminal instead of quitting. The menu's Quit item still works.
 - **Quote user messages**: select text in a user message and choose Cite, as with assistant responses.
 - **Line numbers in code blocks**: chat code blocks can number their lines. Settings > Appearance > Code line numbers sets the default, and each block's header toggles it, like word wrap. Copied code has no numbers.

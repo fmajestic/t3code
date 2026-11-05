@@ -9919,6 +9919,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const sourceSessionLostForkHistory =
       !forkCapabilities.checkpointing.providerCanRollbackConversation &&
       sourceRunsAfterFork.some((run) => run.status === "rolled_back");
+    const sourceBusy = sourceRunsAfterFork.some(isActiveRun);
     const forkExecution =
       pendingForkTransfer === undefined || sourceRun === null
         ? null
@@ -9936,7 +9937,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               hasNativeTurnBoundary: sourceProviderTurn?.nativeTurnRef != null,
               sourceRunStatus: sourceRun.status,
               fromSpecificTurn: forkFromSpecificTurn,
-              sourceBusy: sourceRunsAfterFork.some(isActiveRun),
+              sourceBusy,
             }),
           );
     const canResolveForkNatively = forkExecution === "native_fork";
@@ -10527,6 +10528,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             toModel: modelSelection.model,
             strategy: activeHandoff.strategy,
             summary: activeHandoff.summaryText,
+            ...(portableForkHandoff !== null && sourceBusy
+              ? { reason: "source_busy" as const }
+              : {}),
           };
     const nativeForkResolution: OrchestrationV2ContextTransferResolution | null =
       !canResolveForkNatively || providerThread.nativeThreadRef === null

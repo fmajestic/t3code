@@ -12,6 +12,8 @@ import {
   getModelSelectionStringOptionValue,
   getProviderOptionCurrentValue,
 } from "@t3tools/shared/model";
+import { mFallback, msg } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 import { isReasoningSelect } from "./modelTraits.ts";
 import type { ThreadStructure } from "./state/models.ts";
@@ -93,6 +95,25 @@ export function resolveHandoffEndpoints(
           model: latestRunModelBefore(runs, instanceId, handoffRun?.ordinal),
         }));
   return { from: fromEndpoints, to: { instanceId: item.toProviderInstanceId, model: toModel } };
+}
+
+/**
+ * The row for a handoff that kept every model, where only the delivery changed: the target got a
+ * summary instead of the native session. Null when the handoff changed a model.
+ */
+export function resolveSummaryOnlyHandoff(
+  { from, to }: HandoffEndpoints,
+  reason: Extract<OrchestrationV2TurnItem, { type: "handoff" }>["reason"],
+  resolve: M = mFallback,
+): { readonly label: string; readonly detail: string | undefined } | null {
+  const keepsModels =
+    from.length > 0 &&
+    from.every((endpoint) => endpoint.instanceId === to.instanceId && endpoint.model === to.model);
+  if (!keepsModels) return null;
+  return {
+    label: resolve(msg("Context summarized")),
+    detail: reason === "source_busy" ? resolve(msg("Forked while a turn was running")) : undefined,
+  };
 }
 
 function latestRunModelBefore(
