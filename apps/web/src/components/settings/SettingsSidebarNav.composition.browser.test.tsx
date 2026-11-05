@@ -25,7 +25,7 @@ it("ignores composing keys in the search", async () => {
   setup();
   await using screen = await render(
     <SidebarProvider defaultOpen>
-      <SettingsSidebarNav pathname="/settings/general" />
+      <SettingsSidebarNav pathname="/settings/general" searchInputRef={{ current: null }} />
     </SidebarProvider>,
     { router: "/settings/general" },
   );
@@ -69,7 +69,7 @@ it("keeps the query after opening a result on a wide layout and clears it when n
   await page.viewport(1280, 800);
   await using screen = await render(
     <SidebarProvider defaultOpen>
-      <SettingsSidebarNav pathname="/settings/general" />
+      <SettingsSidebarNav pathname="/settings/general" searchInputRef={{ current: null }} />
     </SidebarProvider>,
     { router: "/settings/general" },
   );
@@ -127,7 +127,7 @@ it("navigates from a section label in the compact search overlay and closes on b
   await page.viewport(640, 800);
   await using screen = await render(
     <SidebarProvider defaultOpen>
-      <SettingsSidebarNav pathname="/settings/general" />
+      <SettingsSidebarNav pathname="/settings/general" searchInputRef={{ current: null }} />
     </SidebarProvider>,
     { router: "/settings/general" },
   );
