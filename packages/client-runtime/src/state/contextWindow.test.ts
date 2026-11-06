@@ -190,6 +190,11 @@ describe("compactBeforeSendTokens", () => {
     { name: "within the fallback TTL", now: "2026-10-30T15:23:02.000Z", expected: false },
     { name: "under 200K", usedTokens: 150_000, expected: false },
     { name: "with idle compaction off", settings: { idleCompaction: "off" }, expected: false },
+    {
+      name: "with idle compaction only offered",
+      settings: { idleCompaction: "offered" },
+      expected: false,
+    },
     { name: "on a Codex thread", source: codex, selected: codex, expected: false },
     {
       name: "after Claude's resume dialog was answered Don't ask again",
