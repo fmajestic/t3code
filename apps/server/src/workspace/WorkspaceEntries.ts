@@ -303,7 +303,7 @@ export const make = Effect.gen(function* () {
         if (!listed) continue;
         // Project workspace roots are trimmed on decode, so a trailing-space folder would add a different path.
         if (
-          !dirent.name.toLowerCase().startsWith(lowerPrefix) ||
+          !dirent.name.toLowerCase().includes(lowerPrefix) ||
           (!showHidden && dirent.name.startsWith(".")) ||
           dirent.name.trimEnd() !== dirent.name
         ) {
