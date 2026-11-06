@@ -1857,6 +1857,7 @@ export function CompactIdleThreadsRow() {
 
 const IDLE_COMPACTION_MODE_LABELS: Record<IdleCompactionMode, string | Msg> = {
   onReturn: msg("When you return"),
+  offered: msg("Offered when you return"),
   beforeCacheExpires: msg("Before the cache expires (beta)"),
   off: msg({ context: "idle thread compaction mode" })`Never`,
 };
