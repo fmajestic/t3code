@@ -156,7 +156,10 @@ export function filterFilesystemBrowseEntries(
   return { visibleEntries, exactEntry };
 }
 
-/** Shell-style Tab: a single match enters the directory, several extend to their common prefix. */
+/**
+ * Shell-style Tab: a single match enters the directory, several prefix matches extend to their
+ * common prefix. Substring matches never rewrite what was typed unless they are the only match.
+ */
 export function getFilesystemBrowseTabCompletion(
   visibleEntries: ReadonlyArray<FilesystemBrowseEntry>,
   filterQuery: string,
@@ -168,6 +171,14 @@ export function getFilesystemBrowseTabCompletion(
     entry.name.normalize("NFC").toLowerCase().startsWith(lowerNormalizedQuery);
   // Names spelled as typed win. Compared in NFC, so a decomposed "é" does not count as a typed "e".
   const foldAccents = !visibleEntries.some(startsAsTyped);
+  const [only, ...others] = visibleEntries;
+  if (
+    only !== undefined &&
+    others.length === 0 &&
+    foldSearchText(only.name).includes(foldedQuery)
+  ) {
+    return { name: only.name, isComplete: true };
+  }
   const prefixEntries = visibleEntries.filter(
     (entry) =>
       startsAsTyped(entry) ||
