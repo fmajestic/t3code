@@ -8,9 +8,12 @@ import {
   ProviderInstanceId,
   SecretRef,
   type ServerSettingsPatch,
+  type ServerSettings,
   ThreadId,
+  type OrchestrationV2ServerCommand,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -41,9 +44,13 @@ const layerEnvironment = (overrides: {
   readonly updateProjectMcpServer?: Settings.ServerSettingsService["Service"]["updateProjectMcpServer"];
   readonly consumeSecret?: SecretRequests.SecretRequests["Service"]["consume"];
   readonly settings?: typeof DEFAULT_SERVER_SETTINGS;
+  readonly getSettings?: Settings.ServerSettingsService["Service"]["getSettings"];
+  readonly listProjectThreads?: ThreadManagement.ThreadManagementService["Service"]["listProjectThreads"];
+  readonly dispatch?: ThreadManagement.ThreadManagementService["Service"]["dispatch"];
 }) =>
   Layer.mergeAll(
     ThreadCommandExecutor.layer,
+    NodeCrypto.layer,
     Layer.succeed(McpInvocationContext.McpInvocationContext, {
       environmentId,
       requestNamespace: "provider:preferences",
@@ -58,6 +65,10 @@ const layerEnvironment = (overrides: {
     }),
     Layer.mock(ThreadManagement.ThreadManagementService)({
       getThreadShell: overrides.getThreadShell,
+      ...(overrides.listProjectThreads === undefined
+        ? {}
+        : { listProjectThreads: overrides.listProjectThreads }),
+      ...(overrides.dispatch === undefined ? {} : { dispatch: overrides.dispatch }),
     }),
     Layer.mock(Environment.ServerEnvironment)({
       getDescriptor: Effect.succeed({
@@ -69,7 +80,8 @@ const layerEnvironment = (overrides: {
       }),
     }),
     Layer.mock(Settings.ServerSettingsService)({
-      getSettings: Effect.succeed(overrides.settings ?? DEFAULT_SERVER_SETTINGS),
+      getSettings:
+        overrides.getSettings ?? Effect.succeed(overrides.settings ?? DEFAULT_SERVER_SETTINGS),
       ...(overrides.updateSettings === undefined
         ? {}
         : { updateSettings: overrides.updateSettings }),
@@ -348,3 +360,72 @@ it.effect("t3_mcp_server_update with projectId switches the environment's server
     ),
   );
 });
+
+it.effect("edits sidebar sections and unfiles a deleted section's threads", () =>
+  Effect.gen(function* () {
+    const settings = yield* Ref.make<ServerSettings>({
+      ...DEFAULT_SERVER_SETTINGS,
+      sidebarSections: [{ id: "later", name: "Later" }],
+    });
+    const dispatched = yield* Ref.make<ReadonlyArray<OrchestrationV2ServerCommand>>([]);
+    const member = {
+      ...liveThreadShell(ThreadId.make("thread:member")),
+      tags: ["private", "section:later"],
+    };
+    const loose = liveThreadShell(ThreadId.make("thread:loose"));
+    const layerDependencies = layerEnvironment({
+      getThreadShell: () => Effect.succeed(liveThreadShell(threadId)),
+      listProjectThreads: () => Effect.succeed([member, loose]),
+      dispatch: (command) =>
+        Ref.update(dispatched, (all) => [...all, command]).pipe(
+          Effect.as({ sequence: 1 } as never),
+        ),
+      getSettings: Ref.get(settings),
+      updateSettings: (patch) =>
+        Ref.updateAndGet(settings, (current) => ({ ...current, ...patch }) as ServerSettings),
+    });
+    yield* Effect.gen(function* () {
+      const toolkit = yield* EnvironmentToolkit;
+      const call = (params: Parameters<typeof toolkit.handle<"t3_sidebar_section">>[1]) =>
+        toolkit.handle("t3_sidebar_section", params).pipe(
+          Stream.unwrap,
+          Stream.runCollect,
+          Effect.map((parts) => parts.at(-1)?.result),
+        );
+      const names = Effect.map(Ref.get(settings), (current) =>
+        current.sidebarSections.map((section) => section.name),
+      );
+
+      const created = (yield* call({
+        action: "create",
+        name: " Focus ",
+        beforeSectionId: "later",
+      })) as {
+        sectionId: string;
+      };
+      expect(yield* names).toEqual(["Focus", "Later"]);
+      expect(yield* call({ action: "create", name: "later" })).toMatchObject({
+        code: "invalid_request",
+        message: 'A section named "Later" already exists',
+      });
+      yield* call({ action: "reorder", sectionId: created.sectionId, beforeSectionId: null });
+      yield* call({ action: "rename", sectionId: created.sectionId, name: "Now" });
+      expect(yield* names).toEqual(["Later", "Now"]);
+      expect(yield* call({ action: "delete", sectionId: "missing" })).toMatchObject({
+        code: "invalid_request",
+      });
+
+      yield* call({ action: "delete", sectionId: "later" });
+      expect(yield* names).toEqual(["Now"]);
+      expect(yield* Ref.get(dispatched)).toMatchObject([
+        { type: "thread.tag.set", threadId: member.id, tag: "section:later", tagged: false },
+      ]);
+    }).pipe(
+      Effect.provide(
+        McpToolAccess.HandlersLayer.layer(EnvironmentHandlers.layer).pipe(
+          Layer.provideMerge(layerDependencies),
+        ),
+      ),
+    );
+  }),
+);

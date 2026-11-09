@@ -10,8 +10,10 @@ import {
   ServerSettings,
   SecretRef,
   ServerSettingsPatch,
+  SidebarSectionSetting,
   TrimmedNonEmptyString,
 } from "@t3tools/contracts";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Schema from "effect/Schema";
 import { Tool, Toolkit } from "effect/ai";
 import * as ServerEnvironment from "../../../environment/ServerEnvironment.ts";
@@ -148,9 +150,27 @@ const McpServerUpdateTool = Tool.make("t3_mcp_server_update", {
     servers: Schema.Record(McpServerName, mcpServerFields(McpValueRead)),
   }),
 }).annotate(Tool.Destructive, true);
+const SidebarSectionTool = Tool.make("t3_sidebar_section", {
+  ...shared,
+  dependencies: [...shared.dependencies, SecureRandom.SecureRandom],
+  description:
+    "Sidebar thread sections, in display order. list. create: `name`, optional `beforeSectionId`. rename: `sectionId` to `name`. delete: `sectionId`; its threads stay, unfiled. reorder: `sectionId` before `beforeSectionId`, or last with null. File threads with `t3_thread_organize`. Shown while Settings > Labs > Sidebar sections is on.",
+  parameters: Schema.Struct({
+    environmentId: OrchestratorMcpEnvironmentTarget,
+    action: Schema.Literals(["list", "create", "rename", "delete", "reorder"]),
+    sectionId: Schema.optional(TrimmedNonEmptyString),
+    name: Schema.optional(Schema.String),
+    beforeSectionId: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
+  }),
+  success: Schema.Struct({
+    sections: Schema.Array(SidebarSectionSetting),
+    sectionId: Schema.optional(Schema.String),
+  }),
+}).annotate(Tool.Destructive, true);
 export const EnvironmentToolkit = Toolkit.make(
   EnvironmentReadTool,
   EnvironmentPreferencesTool,
   McpServersReadTool,
   McpServerUpdateTool,
+  SidebarSectionTool,
 );
