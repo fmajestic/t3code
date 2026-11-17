@@ -164,9 +164,6 @@ function LoneMessageImage({
   );
 }
 
-// A scroller's own border-radius does not clip its classic scrollbar; an ancestor's clip does.
-const FOLDED_BODY_CLIP_CLASS_NAME = "overflow-hidden rounded-b-2xl";
-
 const selectShellTitle = (shell: { readonly title: string } | null) =>
   shell === null ? null : shell.title.trim();
 
@@ -517,16 +514,13 @@ function AutomationMessageRow({
           onToggle={() => setExpanded((value) => !value)}
         />
         {bodyMounted ? (
-          <div className={FOLDED_BODY_CLIP_CLASS_NAME}>
-            {/* `beforematch` does not bubble, so the reveal listener sits on the hidden fold itself. */}
-            <div
-              ref={revealRef}
-              hidden={!expanded}
-              className={cn("px-3 pb-3", !ctx.findActive && "max-h-96 overflow-auto")}
-              data-thread-find-text="true"
-            >
-              <UserMessageBody text={text} skills={ctx.skills} markdownCwd={ctx.markdownCwd} />
-            </div>
+          // `beforematch` does not bubble, so the reveal listener sits on the hidden fold itself.
+          <div ref={revealRef} hidden={!expanded} className="px-3 pb-3">
+            <CollapsibleUserMessageBody
+              text={text}
+              skills={ctx.skills}
+              markdownCwd={ctx.markdownCwd}
+            />
           </div>
         ) : null}
       </div>
@@ -1219,160 +1213,148 @@ function UserTimelineRow({
         ) : null}
         {/* Find reads the DOM, so a folded message stays mounted but hidden while find is open. */}
         {!folded || expanded || ctx.findActive ? (
-          <div className={cn(folded && FOLDED_BODY_CLIP_CLASS_NAME)}>
-            <div
-              ref={folded ? revealFoldRef : undefined}
-              hidden={folded && !expanded}
-              dir={markdownProseDirection(resolvedContext.text)}
-              className={cn(
-                folded && "px-3 pb-3",
-                folded && !ctx.findActive && "max-h-96 overflow-auto",
-              )}
-            >
-              {!mediaAboveText && mediaBlock}
-              {userAudio.length > 0 ? (
-                <div className={cn("flex max-w-full flex-col gap-1", !audioOnly && "mb-2")}>
-                  {userAudio.map((file) => (
-                    <InlineAudioPreview
-                      key={file.id}
-                      name={file.name}
-                      voiceDuration={voiceMessageDuration(file)}
-                      variant={audioOnly ? "bubble" : "chip"}
-                      environmentId={ctx.activeThreadEnvironmentId}
-                      resource={
-                        file.downloadable === false
-                          ? undefined
-                          : {
-                              _tag: "attachment",
-                              attachmentId: file.id,
-                              fileName: file.name,
-                              mimeType: file.mimeType,
-                              disposition: "inline",
-                            }
-                      }
-                      onOpen={file.downloadable === false ? undefined : () => ctx.onFileOpen(file)}
-                    />
-                  ))}
-                </div>
-              ) : null}
-              {fileCardsOnly ? (
-                <div className="flex flex-col items-end gap-1" onCopyCapture={onBodyCopyCapture}>
-                  <UserFileCards files={otherUserFiles} copyMarkdownFor={fileCopyMarkdown} />
-                </div>
-              ) : null}
-              {!fileCardsOnly &&
-              ((!filesAboveText && unchippedFiles.length > 0) || unknownAttachments.length > 0) ? (
-                <div className="mb-2 flex flex-col gap-1">
-                  {(filesAboveText ? [] : unchippedFiles).map((file) => {
-                    const pastedText = file.source?._tag === "pasted-text";
-                    const label = userMessageFileLabel(file, m);
-                    const fileIdentity = (
-                      <>
-                        <PierreEntryIcon
-                          pathValue={file.name}
-                          kind="file"
-                          theme={ctx.resolvedTheme}
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate" dir={textDirection(label)}>
-                            {label}
-                          </span>
-                          {file.downloadable === false || pastedText ? (
-                            <span className="block text-xs text-muted-foreground tabular-nums">
-                              {file.downloadable === false ? (
-                                <T>Sending…</T>
-                              ) : (
-                                formatBytes(file.sizeBytes)
-                              )}
-                            </span>
-                          ) : null}
-                        </span>
-                      </>
-                    );
-                    if (file.downloadable !== false) {
-                      return (
-                        <div key={file.id} className="flex min-w-0 items-center gap-1">
-                          <button
-                            type="button"
-                            aria-label={gt`Preview ${{ label }}`}
-                            onClick={() => ctx.onFileOpen(file)}
-                            className="focus-visible:ring-ring/70 flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md py-1 text-left text-sm hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:outline-none"
-                          >
-                            {fileIdentity}
-                            <EyeIcon className="size-4 shrink-0" />
-                          </button>
-                          <SharedTooltipTrigger
-                            render={
-                              <Button
-                                size="icon-xs"
-                                variant="ghost-muted"
-                                aria-label={gt`Download ${{ label }}`}
-                                onClick={() => ctx.onFileDownload(file)}
-                              />
-                            }
-                            label={
-                              <>
-                                <T>
-                                  Download <Var>{label}</Var>
-                                </T>
-                              </>
-                            }
-                          >
-                            <DownloadIcon />
-                          </SharedTooltipTrigger>
-                        </div>
-                      );
+          <div
+            ref={folded ? revealFoldRef : undefined}
+            hidden={folded && !expanded}
+            dir={markdownProseDirection(resolvedContext.text)}
+            className={cn(folded && "px-3 pb-3")}
+          >
+            {!mediaAboveText && mediaBlock}
+            {userAudio.length > 0 ? (
+              <div className={cn("flex max-w-full flex-col gap-1", !audioOnly && "mb-2")}>
+                {userAudio.map((file) => (
+                  <InlineAudioPreview
+                    key={file.id}
+                    name={file.name}
+                    voiceDuration={voiceMessageDuration(file)}
+                    variant={audioOnly ? "bubble" : "chip"}
+                    environmentId={ctx.activeThreadEnvironmentId}
+                    resource={
+                      file.downloadable === false
+                        ? undefined
+                        : {
+                            _tag: "attachment",
+                            attachmentId: file.id,
+                            fileName: file.name,
+                            mimeType: file.mimeType,
+                            disposition: "inline",
+                          }
                     }
-
-                    return (
-                      <div key={file.id} className="flex min-w-0 items-center gap-2 py-1 text-sm">
-                        {fileIdentity}
-                      </div>
-                    );
-                  })}
-                  {unknownAttachments.map((attachment) => (
-                    <div
-                      key={attachment.id}
-                      className="flex min-w-0 items-center gap-2 py-1 text-sm"
-                    >
+                    onOpen={file.downloadable === false ? undefined : () => ctx.onFileOpen(file)}
+                  />
+                ))}
+              </div>
+            ) : null}
+            {fileCardsOnly ? (
+              <div className="flex flex-col items-end gap-1" onCopyCapture={onBodyCopyCapture}>
+                <UserFileCards files={otherUserFiles} copyMarkdownFor={fileCopyMarkdown} />
+              </div>
+            ) : null}
+            {!fileCardsOnly &&
+            ((!filesAboveText && unchippedFiles.length > 0) || unknownAttachments.length > 0) ? (
+              <div className="mb-2 flex flex-col gap-1">
+                {(filesAboveText ? [] : unchippedFiles).map((file) => {
+                  const pastedText = file.source?._tag === "pasted-text";
+                  const label = userMessageFileLabel(file, m);
+                  const fileIdentity = (
+                    <>
                       <PierreEntryIcon
-                        pathValue={attachment.name}
+                        pathValue={file.name}
                         kind="file"
                         theme={ctx.resolvedTheme}
                       />
-                      <span
-                        className="min-w-0 flex-1 truncate"
-                        dir={textDirection(attachment.name)}
-                      >
-                        {attachment.name}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate" dir={textDirection(label)}>
+                          {label}
+                        </span>
+                        {file.downloadable === false || pastedText ? (
+                          <span className="block text-xs text-muted-foreground tabular-nums">
+                            {file.downloadable === false ? (
+                              <T>Sending…</T>
+                            ) : (
+                              formatBytes(file.sizeBytes)
+                            )}
+                          </span>
+                        ) : null}
                       </span>
+                    </>
+                  );
+                  if (file.downloadable !== false) {
+                    return (
+                      <div key={file.id} className="flex min-w-0 items-center gap-1">
+                        <button
+                          type="button"
+                          aria-label={gt`Preview ${{ label }}`}
+                          onClick={() => ctx.onFileOpen(file)}
+                          className="focus-visible:ring-ring/70 flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md py-1 text-left text-sm hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:outline-none"
+                        >
+                          {fileIdentity}
+                          <EyeIcon className="size-4 shrink-0" />
+                        </button>
+                        <SharedTooltipTrigger
+                          render={
+                            <Button
+                              size="icon-xs"
+                              variant="ghost-muted"
+                              aria-label={gt`Download ${{ label }}`}
+                              onClick={() => ctx.onFileDownload(file)}
+                            />
+                          }
+                          label={
+                            <>
+                              <T>
+                                Download <Var>{label}</Var>
+                              </T>
+                            </>
+                          }
+                        >
+                          <DownloadIcon />
+                        </SharedTooltipTrigger>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div key={file.id} className="flex min-w-0 items-center gap-2 py-1 text-sm">
+                      {fileIdentity}
                     </div>
-                  ))}
-                </div>
-              ) : null}
-              {fileCardsOnly || audioOnly ? null : (
-                <div onCopyCapture={onBodyCopyCapture}>
-                  <AssistantCitationSource
-                    messageId={row.message.id}
-                    role="user"
-                    {...(ctx.threadRef ? { threadRef: ctx.threadRef } : {})}
-                    itemKey={row.id}
-                    request={ctx.citationRequest}
-                    listRef={ctx.listRef}
-                  >
-                    <CollapsibleUserMessageBody
-                      text={body.text}
-                      quotes={body.quotes}
-                      renderContextReference={renderContextReference}
-                      skills={ctx.skills}
-                      markdownCwd={ctx.markdownCwd}
-                      collapsible={!folded}
-                      cited={ctx.citationRequest?.citation.messageId === row.message.id}
+                  );
+                })}
+                {unknownAttachments.map((attachment) => (
+                  <div key={attachment.id} className="flex min-w-0 items-center gap-2 py-1 text-sm">
+                    <PierreEntryIcon
+                      pathValue={attachment.name}
+                      kind="file"
+                      theme={ctx.resolvedTheme}
                     />
-                  </AssistantCitationSource>
-                </div>
-              )}
-            </div>
+                    <span className="min-w-0 flex-1 truncate" dir={textDirection(attachment.name)}>
+                      {attachment.name}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            {fileCardsOnly || audioOnly ? null : (
+              <div onCopyCapture={onBodyCopyCapture}>
+                <AssistantCitationSource
+                  messageId={row.message.id}
+                  role="user"
+                  {...(ctx.threadRef ? { threadRef: ctx.threadRef } : {})}
+                  itemKey={row.id}
+                  request={ctx.citationRequest}
+                  listRef={ctx.listRef}
+                >
+                  <CollapsibleUserMessageBody
+                    text={body.text}
+                    quotes={body.quotes}
+                    renderContextReference={renderContextReference}
+                    skills={ctx.skills}
+                    markdownCwd={ctx.markdownCwd}
+                    cited={ctx.citationRequest?.citation.messageId === row.message.id}
+                  />
+                </AssistantCitationSource>
+              </div>
+            )}
           </div>
         ) : null}
         {floatActions ? (
@@ -1474,11 +1456,10 @@ const COLLAPSED_USER_MESSAGE_FADE_MASK = `linear-gradient(to bottom, black calc(
 
 const CollapsibleUserMessageBody = memo(function CollapsibleUserMessageBody(props: {
   text: string;
-  quotes: ReturnType<typeof splitUserMessageFileQuotes>["quotes"];
-  renderContextReference: (reference: ChatMarkdownContextReference) => ReactNode;
+  quotes?: ReturnType<typeof splitUserMessageFileQuotes>["quotes"];
+  renderContextReference?: (reference: ChatMarkdownContextReference) => ReactNode;
   skills: ReadonlyArray<ProviderMentionSkill>;
   markdownCwd: string | undefined;
-  collapsible?: boolean;
   cited?: boolean;
 }) {
   // A citation can point into the clipped part, so opening one expands the body.
@@ -1490,10 +1471,9 @@ const CollapsibleUserMessageBody = memo(function CollapsibleUserMessageBody(prop
   }
   const revealForFind = () => setExpanded(true);
   const revealRef = findRevealRef(revealForFind);
-  const hasVisibleBody = props.text.trim().length > 0 || props.quotes.length > 0;
-  const { ref: contentRef, tallEnough: canCollapse } = useTallEnoughToFold(
-    props.collapsible !== false && hasVisibleBody,
-  );
+  const quotes = props.quotes ?? [];
+  const hasVisibleBody = props.text.trim().length > 0 || quotes.length > 0;
+  const { ref: contentRef, tallEnough: canCollapse } = useTallEnoughToFold(hasVisibleBody);
   const isCollapsed = canCollapse && !expanded;
   const showCollapseControl = canCollapse;
 
@@ -1520,17 +1500,19 @@ const CollapsibleUserMessageBody = memo(function CollapsibleUserMessageBody(prop
         >
           <div
             ref={contentRef}
-            className={props.quotes.length ? "flex min-w-0 flex-col gap-2.5" : undefined}
+            className={quotes.length ? "flex min-w-0 flex-col gap-2.5" : undefined}
           >
             <UserMessageBody
               text={props.text}
-              renderContextReference={props.renderContextReference}
+              {...(props.renderContextReference
+                ? { renderContextReference: props.renderContextReference }
+                : {})}
               skills={props.skills}
               markdownCwd={props.markdownCwd}
             />
-            {props.quotes.map(({ record, start }) => (
+            {quotes.map(({ record, start }) => (
               <div key={start} className="min-w-0">
-                {props.renderContextReference(record)}
+                {props.renderContextReference?.(record)}
               </div>
             ))}
           </div>
