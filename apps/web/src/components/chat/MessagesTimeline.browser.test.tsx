@@ -1415,8 +1415,11 @@ describe("MessagesTimeline agent messages", () => {
     const { range } = collectThreadFindRanges(screen.container, "drops the index")[0]!;
     const body = screen.container.querySelector("[data-user-message-body]")!;
     expect(range.getBoundingClientRect().height).toBeGreaterThan(0);
-    expect(range.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      body.getBoundingClientRect().bottom,
+    // The fold opens first, then the clipped body inside it.
+    await vi.waitFor(() =>
+      expect(range.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        body.getBoundingClientRect().bottom,
+      ),
     );
     // The find ::highlight rules match only under this marker.
     expect(
