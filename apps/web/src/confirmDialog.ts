@@ -1,11 +1,10 @@
-import type { ConfirmDialogOptions, ConfirmDialogVariant } from "@t3tools/contracts";
+import type { ConfirmDialogOptions } from "@t3tools/contracts";
 
 import { useThreadPopoutStore } from "./threadPopoutStore";
 
 type Confirmation = {
   readonly message: string;
-  readonly variant: ConfirmDialogVariant;
-  readonly initialFocus: ConfirmDialogOptions["initialFocus"];
+  readonly options: ConfirmDialogOptions;
 };
 
 type ConfirmDialogState =
@@ -27,8 +26,7 @@ function createConfirmDialogQueue() {
   function showNext() {
     const next = pending[0];
     if (!next) return publish(idleState);
-    const { message, variant, initialFocus } = next;
-    publish({ status: "confirming", message, variant, initialFocus });
+    publish({ status: "confirming", message: next.message, options: next.options });
   }
 
   function reset() {
@@ -45,15 +43,10 @@ function createConfirmDialogQueue() {
         if (listeners.delete(listener) && listeners.size === 0) reset();
       };
     },
-    request(message: string, options?: ConfirmDialogOptions) {
+    request(message: string, options: ConfirmDialogOptions = {}) {
       if (listeners.size === 0) return undefined;
       return new Promise<boolean>((resolve) => {
-        pending.push({
-          message,
-          variant: options?.variant ?? "default",
-          initialFocus: options?.initialFocus,
-          resolve,
-        });
+        pending.push({ message, options, resolve });
         if (state.status === "idle") showNext();
       });
     },

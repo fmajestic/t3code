@@ -35,8 +35,7 @@ describe("confirm dialog coordinator", () => {
     expect(main.read()).toEqual({
       status: "closing",
       message: "Delete the project?",
-      variant: "default",
-      initialFocus: "confirm",
+      options: { initialFocus: "confirm" },
     });
 
     main.completeClose(main.read());
@@ -44,7 +43,7 @@ describe("confirm dialog coordinator", () => {
     expect(main.read()).toEqual({
       status: "confirming",
       message: "Delete the worktree too?",
-      variant: "default",
+      options: {},
     });
 
     main.respond(main.read(), true);
