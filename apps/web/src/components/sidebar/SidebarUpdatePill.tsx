@@ -41,6 +41,7 @@ import {
   shouldContinueDesktopUpdateCheckAnimation,
   shouldShowDesktopUpdateCheckIcon,
 } from "./DesktopUpdateStatusIcon";
+import { SidebarLocalBuildOutput } from "./SidebarLocalBuildOutput";
 import { SidebarUpdateReleaseNotes } from "./SidebarUpdateReleaseNotes";
 import { SidebarUpdateCapsule } from "./SidebarUpdateCapsule";
 import { UpdateEverythingDialog } from "./UpdateEverythingDialog";
@@ -61,7 +62,11 @@ function shouldUseSidebarUpdateReleaseNotesPopover(
   showUpdateDetails: boolean,
   state: DesktopUpdateState | null,
 ): boolean {
-  return showUpdateDetails && (state?.releaseNotes.length ?? 0) > 0;
+  return showUpdateDetails && ((state?.releaseNotes.length ?? 0) > 0 || isLocalBuildRunning(state));
+}
+
+function isLocalBuildRunning(state: DesktopUpdateState | null): state is DesktopUpdateState {
+  return state?.localBuild === true && state.status === "downloading";
 }
 
 function handleSidebarUpdateReleaseNotesPopoverOpenChange(
@@ -161,7 +166,14 @@ export async function downloadLocalUpdate(
     const actionError = shouldToastDesktopUpdateActionResult(result)
       ? getDesktopUpdateActionError(result)
       : null;
-    if (actionError) reportError(m(msg("Could not download update")), actionError);
+    if (actionError) {
+      reportError(
+        result.state.localBuild
+          ? m(msg("Could not build update"))
+          : m(msg("Could not download update")),
+        actionError,
+      );
+    }
     return result.completed;
   } catch (error) {
     reportError(
@@ -451,6 +463,7 @@ function SidebarUpdateControl() {
         key={showCheckIcon ? checkAnimationKey : iconStatus}
         downloadPercent={state?.downloadPercent ?? null}
         isCheckAnimating={showCheckIcon && !prefersReducedMotion}
+        localBuild={state?.localBuild === true}
         onCheckAnimationIteration={handleCheckAnimationIteration}
         status={iconStatus}
       />
@@ -595,7 +608,9 @@ function SidebarUpdateControl() {
             {showReleaseNotesPopover && state ? (
               <PopoverPopup
                 align="center"
-                aria-label={gt`Update release notes`}
+                aria-label={
+                  isLocalBuildRunning(state) ? gt`Local build output` : gt`Update release notes`
+                }
                 initialFocus={false}
                 onKeyDownCapture={(event) => {
                   if (
@@ -609,7 +624,11 @@ function SidebarUpdateControl() {
                 side="top"
                 tooltipStyle
               >
-                <SidebarUpdateReleaseNotes shell={window.desktopBridge} state={state} />
+                {isLocalBuildRunning(state) ? (
+                  <SidebarLocalBuildOutput lines={state.buildOutput ?? []} tooltip={tooltip} />
+                ) : (
+                  <SidebarUpdateReleaseNotes shell={window.desktopBridge} state={state} />
+                )}
               </PopoverPopup>
             ) : null}
           </Popover>
