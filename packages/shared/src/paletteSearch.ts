@@ -279,6 +279,9 @@ const TYPO = 0.45;
 // Whole words typed together are exact, so they rank with typos and above
 // mid-word hits, though below a match at a word start.
 const JOINED_WORDS = 0.6;
+const WORD_ENDINGS = new Set(["s", "es", "d", "ed", "ing"]);
+// Shorter stems would turn too many prefixes whole: "mad" from "ma".
+const INFLECTED_TOKEN_MIN_LENGTH = 4;
 
 interface TokenMatch extends SearchRange {
   readonly score: number;
@@ -315,18 +318,22 @@ function matchToken(
     ) {
       // Whole when the match ends where a word ends: "t3c" is a prefix of
       // "t3code", ".ts" whole in "index.ts" but a prefix in "parser.tsx".
+      let runEnd = index + token.length;
+      let wordEnd = end;
+      for (
+        ;
+        wordEnd < field.text.length &&
+        (ALPHANUMERIC.test(field.text[wordEnd]!) || marksContinueWord(field.text, wordEnd));
+        runEnd++
+      )
+        wordEnd = field.accented ? skipAccents(field.text, wordEnd + 1) : wordEnd + 1;
+      // A plural or simple ending keeps it whole: "pipeline" in "pipelines".
       const whole =
         end >= field.text.length ||
         (!marksContinueWord(field.text, end) &&
-          (field.wordStarts[end] === 1 || !ALPHANUMERIC.test(field.text[end]!)));
-      let runEnd = index + token.length;
-      for (
-        let at = end;
-        at < field.text.length &&
-        (ALPHANUMERIC.test(field.text[at]!) || marksContinueWord(field.text, at));
-        runEnd++
-      )
-        at = field.accented ? skipAccents(field.text, at + 1) : at + 1;
+          (field.wordStarts[end] === 1 || !ALPHANUMERIC.test(field.text[end]!))) ||
+        (token.length >= INFLECTED_TOKEN_MIN_LENGTH &&
+          WORD_ENDINGS.has(field.text.slice(end, wordEnd)));
       const score = whole ? WHOLE_WORD : 0.7 + (0.2 * token.length) / (runEnd - index);
       if (best === null || score > best.score) {
         best = { score, start: index, end };
