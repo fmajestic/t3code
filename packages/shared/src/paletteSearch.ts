@@ -457,6 +457,9 @@ const TYPO = 0.45;
 // Whole words typed together are exact, so they rank with typos and above
 // mid-word hits, though below a match at a word start.
 const JOINED_WORDS = 0.6;
+const WORD_ENDINGS = new Set(["s", "es", "d", "ed", "ing"]);
+// Shorter stems would turn too many prefixes whole: "mad" from "ma".
+const INFLECTED_TOKEN_MIN_LENGTH = 4;
 
 // Module-level match payload for the synchronous, non-reentrant `matchToken` hot path.
 let matchedTokenStart = -1;
@@ -702,8 +705,15 @@ function matchToken(
       ) {
         const end = index + tokenLen;
         if (wordStarts[index] === 1 || token.ownBoundary) {
+          let runEnd = end;
+          while (runEnd < textLen && isAsciiAlnumCode(text.charCodeAt(runEnd))) {
+            runEnd++;
+          }
+          // A plural or simple ending keeps it whole: "pipeline" in "pipelines".
           const whole =
-            end >= textLen || wordStarts[end] === 1 || !isAsciiAlnumCode(text.charCodeAt(end));
+            runEnd === end ||
+            wordStarts[end] === 1 ||
+            (tokenLen >= INFLECTED_TOKEN_MIN_LENGTH && WORD_ENDINGS.has(text.slice(end, runEnd)));
           if (whole) {
             if (isPrimary) {
               matchedTokenStart = index;
@@ -711,10 +721,6 @@ function matchToken(
               matchedTokenLetters = undefined;
             }
             return WHOLE_WORD;
-          }
-          let runEnd = end;
-          while (runEnd < textLen && isAsciiAlnumCode(text.charCodeAt(runEnd))) {
-            runEnd++;
           }
           const score = 0.7 + (0.2 * tokenLen) / (runEnd - index);
           if (score > bestScore) {
@@ -741,10 +747,21 @@ function matchToken(
         if (wordStarts[index] === 1 || token.ownBoundary) {
           // Whole when the match ends where a word ends: "t3c" is a prefix of
           // "t3code", ".ts" whole in "index.ts" but a prefix in "parser.tsx".
+          let runEnd = index + tokenLen;
+          let wordEnd = end;
+          for (
+            ;
+            wordEnd < textLen &&
+            (ALPHANUMERIC.test(text[wordEnd]!) || marksContinueWord(text, wordEnd));
+            runEnd++
+          )
+            wordEnd = field.accented ? skipAccents(text, wordEnd + 1) : wordEnd + 1;
+          // A plural or simple ending keeps it whole: "pipeline" in "pipelines".
           const whole =
             end >= textLen ||
             (!marksContinueWord(text, end) &&
-              (wordStarts[end] === 1 || !ALPHANUMERIC.test(text[end]!)));
+              (wordStarts[end] === 1 || !ALPHANUMERIC.test(text[end]!))) ||
+            (tokenLen >= INFLECTED_TOKEN_MIN_LENGTH && WORD_ENDINGS.has(text.slice(end, wordEnd)));
           if (whole) {
             if (isPrimary) {
               matchedTokenStart = index;
@@ -753,13 +770,6 @@ function matchToken(
             }
             return WHOLE_WORD;
           }
-          let runEnd = index + tokenLen;
-          for (
-            let at = end;
-            at < textLen && (ALPHANUMERIC.test(text[at]!) || marksContinueWord(text, at));
-            runEnd++
-          )
-            at = field.accented ? skipAccents(text, at + 1) : at + 1;
           const score = 0.7 + (0.2 * tokenLen) / (runEnd - index);
           if (score > bestScore) {
             bestScore = score;
