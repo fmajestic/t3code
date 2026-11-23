@@ -266,6 +266,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --color-diff-deletion-foreground: var(--diff-deletion-foreground);
   --color-info-foreground: var(--info-foreground);
   --color-info: var(--info);
+  --color-approval: var(--approval);
   --color-guest: var(--guest);
   --color-guest-foreground: var(--guest-foreground);
   --color-guest-surface: var(--guest-surface);
@@ -1304,6 +1305,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   /* Read aloud: a soft wash on the block being read and a strong one on the spoken word. */
   --read-aloud-block: color-mix(in srgb, var(--info) 9%, transparent);
   --read-aloud-word: color-mix(in srgb, var(--info) 32%, transparent);
+  /* Approvals hidden in a closed sidebar section or folder; louder than Woke's warning. */
+  --approval: var(--color-rose-500);
   /* Messages from a guest link, and the sidebar Request status. */
   --guest: var(--color-fuchsia-500);
   --guest-foreground: var(--color-fuchsia-600);

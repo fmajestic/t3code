@@ -1163,6 +1163,14 @@ export function resolveWindowTitleThreadStatus(
 
 export { resolveProjectFolderDot as resolveSidebarFolderDot } from "@t3tools/client-runtime/state/thread-list";
 
+/** Counts hidden threads blocked on an approval, which a closed folder shows louder than its dot, and returns the rest for the dot. */
+export function splitSidebarApprovals<T extends ThreadListStatusInput>(
+  threads: ReadonlyArray<T>,
+): { approval: number; rest: T[] } {
+  const rest = threads.filter((thread) => resolveThreadListStatus(thread) !== "approval");
+  return { approval: threads.length - rest.length, rest };
+}
+
 /**
  * Keys the old per-project sidebar saved folder open state under, most
  * specific first, for `resolveProjectExpanded`. Boring folders read and write
