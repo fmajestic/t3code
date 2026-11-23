@@ -12,10 +12,15 @@ import { textDirection } from "~/textDirection";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useUiStateStore } from "../../uiStateStore";
-import { resolveSidebarFolderDot, resolveThreadLastVisitedAt } from "../Sidebar.logic";
+import {
+  resolveSidebarFolderDot,
+  resolveThreadLastVisitedAt,
+  splitSidebarApprovals,
+} from "../Sidebar.logic";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { SidebarApprovalChip } from "./SidebarApprovalChip";
 
 const PROJECT_DRAG_TYPE = "application/x-t3-project-folder";
 
@@ -75,20 +80,21 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
   if (dragOver && !canDrop) setDragOver(false);
   const rowId = sidebarFolderRowId(group.projectKey);
   const localLastVisitedAtById = useUiStateStore((state) => state.threadLastVisitedAtById);
-  const hasHiddenThreads = hiddenThreads.length > 0;
-  const dot = hasHiddenThreads
-    ? resolveSidebarFolderDot(
-        hiddenThreads.map((thread) => ({
-          ...thread,
-          lastVisitedAt: resolveThreadLastVisitedAt(
-            thread.lastVisitedAt,
-            localLastVisitedAtById[
-              scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))
-            ],
-          ),
-        })),
-      )
-    : null;
+  const { approval, rest } = splitSidebarApprovals(hiddenThreads);
+  const dot =
+    rest.length > 0
+      ? resolveSidebarFolderDot(
+          rest.map((thread) => ({
+            ...thread,
+            lastVisitedAt: resolveThreadLastVisitedAt(
+              thread.lastVisitedAt,
+              localLastVisitedAtById[
+                scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))
+              ],
+            ),
+          })),
+        )
+      : null;
   const hasCount = collapsed && hiddenThreads.length > 0;
   return (
     <li
@@ -170,6 +176,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
             className="size-3 shrink-0 text-sidebar-muted-foreground"
           />
         ) : null}
+        {approval > 0 ? <SidebarApprovalChip count={approval} /> : null}
         {dot ? (
           <span className={cn("size-1.5 shrink-0 rounded-full", FOLDER_DOT_CLASS_NAME[dot])}>
             <span className="sr-only">{m(FOLDER_DOT_LABEL[dot])}</span>
