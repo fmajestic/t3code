@@ -2257,7 +2257,29 @@ describe("ClaudeAdapterV2 attachments", () => {
                   reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
                   listPermissionRules: Effect.die("unexpected permission rules read"),
                   stopTask: () => Effect.void,
-                  interrupt: Effect.void,
+                  // Real Claude answers an acknowledged interrupt with an aborted result.
+                  interrupt: Queue.offer(messages, {
+                    type: "result",
+                    subtype: "error_during_execution",
+                    duration_ms: 10,
+                    duration_api_ms: 10,
+                    is_error: true,
+                    num_turns: 1,
+                    stop_reason: "end_turn",
+                    total_cost_usd: 0,
+                    usage: {
+                      input_tokens: 1,
+                      output_tokens: 1,
+                      cache_creation_input_tokens: 0,
+                      cache_read_input_tokens: 0,
+                    },
+                    modelUsage: {},
+                    permission_denials: [],
+                    errors: ["Error: Request was aborted."],
+                    terminal_reason: "aborted_streaming",
+                    uuid: "00000000-0000-4000-9000-000000002601",
+                    session_id: "native-thread-claude-attachments",
+                  } as unknown as SDKMessage).pipe(Effect.asVoid),
                   close: Queue.shutdown(messages),
                 };
               }),
@@ -3499,6 +3521,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         prefix: "t3-claude-v2-wake-",
       });
       const sdkMessages = yield* Queue.unbounded<SDKMessage>();
+      let interruptResults = 0;
       const processQueues: Array<Queue.Queue<SDKMessage>> = [];
       const processedMessages = new WeakMap<SDKMessage, Deferred.Deferred<void>>();
       const offerAndWait = Effect.fnUntraced(function* (
@@ -3668,7 +3691,21 @@ describe("ClaudeAdapterV2 background wake turns", () => {
                 reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
                 listPermissionRules: options?.mcp?.listPermissionRules ?? Effect.succeed([]),
                 stopTask: options?.stopTask ?? (() => Effect.void),
-                interrupt: options?.interrupt ?? Effect.void,
+                // Real Claude answers an acknowledged interrupt with an aborted result.
+                interrupt:
+                  options?.interrupt ??
+                  Effect.suspend(() =>
+                    Queue.offer(
+                      processMessages,
+                      makeResultFrame({
+                        uuid: `00000000-0000-4000-9000-${String(++interruptResults).padStart(12, "0")}`,
+                        result: "",
+                        subtype: "error_during_execution",
+                        errors: ["Error: Request was aborted."],
+                        terminalReason: "aborted_streaming",
+                      }),
+                    ),
+                  ).pipe(Effect.asVoid),
                 close: options?.close?.(sdkMessages) ?? Effect.void,
               };
             }),
@@ -8495,8 +8532,11 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           nativeThreadHasTurns: true,
         }),
       );
-      assert.equal(harness.processQueues.length, 2);
-      assert.isUndefined(harness.getOpenedOptions()?.resumeSessionAt);
+      assert.equal(
+        harness.processQueues.length,
+        1,
+        "the live CLI already holds the stopped turn, so it continues without relaunching",
+      );
     }).pipe(
       Effect.provide(
         Layer.mergeAll(
@@ -10424,16 +10464,29 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       Effect.gen(function* () {
         const interruptSent = yield* Deferred.make<void>();
         const abortReported = yield* Deferred.make<void>();
+        const abortedResult = makeResultFrame({
+          uuid: "00000000-0000-4000-8000-000000000224",
+          result: "",
+          subtype: "error_during_execution",
+          errors: ["Error: Request was aborted."],
+          terminalReason: "aborted_streaming",
+        });
+        let processMessages: Queue.Queue<SDKMessage> | undefined;
         const harness = yield* makeWakeHarnessWithOptions({
           close: (sdkMessages) => Queue.shutdown(sdkMessages),
           ...(outcome === "interrupt_aborted"
             ? {
                 interrupt: Deferred.succeed(interruptSent, undefined).pipe(
                   Effect.andThen(Deferred.await(abortReported)),
+                  Effect.andThen(
+                    Effect.suspend(() => Queue.offer(processMessages!, abortedResult)),
+                  ),
+                  Effect.asVoid,
                 ),
               }
             : {}),
         });
+        processMessages = harness.sdkMessages;
         const attemptId = RunAttemptId.make(`claude-compact-${outcome}`);
         yield* harness.runtime.startTurn(
           makeClaudeTestTurnInput({
@@ -13333,7 +13386,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     ),
   );
 
-  it.effect("lets the native SDK acknowledge Stop before closing its own query", () =>
+  it.effect("keeps the CLI running when the native SDK acknowledges Stop", () =>
     Effect.gen(function* () {
       let closes = 0;
       let acknowledge = Effect.void;
@@ -13447,7 +13500,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         requestRuntimeRestart: true,
       });
       assert.equal((yield* Queue.take(harness.terminalReceipts)).status, "interrupted");
-      assert.equal(closes, 1);
+      assert.equal(closes, 0, "a follow-up prompt must not wait for Claude to relaunch");
       assert.lengthOf(harness.terminalEvents(), 1);
       const stoppedTool = harness.events.findLast(
         (event) =>
@@ -13467,6 +13520,164 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         stoppedTool?.type === "turn_item.updated" ? stoppedTool.turnItem.status : undefined,
         "interrupted",
       );
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          IdAllocator.layer,
+          McpProviderSessions.layer,
+          NodeServices.layer,
+          NodeCrypto.layer,
+        ),
+      ),
+    ),
+  );
+
+  it.effect.each([
+    { wroteReply: true, closesAfterStop: 0 },
+    { wroteReply: false, closesAfterStop: 1 },
+  ])(
+    "after a rollback, Stop relaunches the CLI only if the head stays pinned (replied: $wroteReply)",
+    ({ wroteReply, closesAfterStop }) =>
+      Effect.gen(function* () {
+        let closes = 0;
+        let acknowledge = Effect.void;
+        const harness = yield* makeWakeHarnessWithOptions({
+          interrupt: Effect.suspend(() => acknowledge),
+          close: (messages) =>
+            Effect.sync(() => {
+              closes++;
+            }).pipe(Effect.andThen(Queue.shutdown(messages))),
+        });
+        const providerThread = {
+          ...harness.providerThread,
+          nativeConversationHeadRef: {
+            driver: ClaudeAdapterV2.CLAUDE_PROVIDER,
+            nativeId: "00000000-0000-4000-8000-000000000630",
+            strength: "weak" as const,
+          },
+        };
+        yield* harness.runtime.startTurn(
+          makeClaudeTestTurnInput({
+            threadId: harness.threadId,
+            providerThread,
+            now: yield* DateTime.now,
+            attemptId: RunAttemptId.make(`rolled-back-stop-${wroteReply}`),
+            text: "Prompt after a rollback",
+            attachments: [],
+          }),
+        );
+        yield* harness.until(() =>
+          harness.events.some(
+            (event) =>
+              event.type === "provider_turn.updated" && event.providerTurn.status === "running",
+          ),
+        );
+        const active = harness.events.find(
+          (event) =>
+            event.type === "provider_turn.updated" && event.providerTurn.status === "running",
+        );
+        if (active?.type !== "provider_turn.updated")
+          return yield* Effect.die("Missing running native turn");
+        if (wroteReply) {
+          yield* harness.offerAndWait(
+            claudeSdkFrame({
+              type: "assistant",
+              uuid: "00000000-0000-4000-8000-000000000631",
+              session_id: WAKE_NATIVE_SESSION,
+              parent_tool_use_id: null,
+              message: {
+                id: "msg_rolled_back_thinking",
+                model: "claude-sonnet-4-6",
+                type: "message",
+                role: "assistant",
+                content: [{ type: "thinking", thinking: "Checking the repo", signature: "" }],
+                stop_reason: null,
+                stop_sequence: null,
+                usage: { input_tokens: 1, output_tokens: 1 },
+              },
+            }),
+          );
+        }
+        acknowledge = harness.offerAndWait(
+          makeResultFrame({
+            uuid: "00000000-0000-4000-8000-000000000632",
+            result: "",
+            subtype: "error_during_execution",
+            errors: ["Error: Request was aborted."],
+            terminalReason: "aborted_streaming",
+          }),
+        );
+        const closesBeforeStop = closes;
+        yield* harness.runtime.interruptTurn({
+          providerThread,
+          providerTurnId: active.providerTurn.id,
+          requestRuntimeRestart: true,
+        });
+        assert.equal((yield* Queue.take(harness.terminalReceipts)).status, "interrupted");
+        assert.equal(closes - closesBeforeStop, closesAfterStop);
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            IdAllocator.layer,
+            McpProviderSessions.layer,
+            NodeServices.layer,
+            NodeCrypto.layer,
+          ),
+        ),
+      ),
+  );
+
+  it.effect("closes the CLI on an acknowledged Stop while background work runs", () =>
+    Effect.gen(function* () {
+      let closes = 0;
+      let acknowledge = Effect.void;
+      const harness = yield* makeWakeHarnessWithOptions({
+        interrupt: Effect.suspend(() => acknowledge),
+        close: (messages) =>
+          Effect.sync(() => {
+            closes++;
+          }).pipe(Effect.andThen(Queue.shutdown(messages))),
+      });
+      yield* harness.runtime.startTurn(
+        makeClaudeTestTurnInput({
+          threadId: harness.threadId,
+          providerThread: harness.providerThread,
+          now: yield* DateTime.now,
+          attemptId: RunAttemptId.make("background-stop"),
+          text: "Run the build in the background, then keep going",
+          attachments: [],
+        }),
+      );
+      yield* harness.until(() =>
+        harness.events.some(
+          (event) =>
+            event.type === "provider_turn.updated" && event.providerTurn.status === "running",
+        ),
+      );
+      const active = harness.events.find(
+        (event) =>
+          event.type === "provider_turn.updated" && event.providerTurn.status === "running",
+      );
+      if (active?.type !== "provider_turn.updated")
+        return yield* Effect.die("Missing running native turn");
+      yield* harness.offerAndWait(wakeTaskStarted);
+      acknowledge = harness.offerAndWait(
+        makeResultFrame({
+          uuid: "00000000-0000-4000-8000-000000000621",
+          result: "",
+          subtype: "error_during_execution",
+          errors: ["Error: Request was aborted."],
+          terminalReason: "aborted_tools",
+        }),
+      );
+      yield* harness.runtime.interruptTurn({
+        providerThread: harness.providerThread,
+        providerTurnId: active.providerTurn.id,
+        requestRuntimeRestart: true,
+      });
+      assert.equal((yield* Queue.take(harness.terminalReceipts)).status, "interrupted");
+      assert.equal(closes, 1, "Stop must end the background task with its process");
+      assert.lengthOf(harness.terminalEvents(), 1);
     }).pipe(
       Effect.provide(
         Layer.mergeAll(
@@ -18866,6 +19077,237 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         "cancelled",
       );
       assert.isNull(stoppedRoot?.type === "node.updated" ? stoppedRoot.node.startedAt : undefined);
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          IdAllocator.layer,
+          McpProviderSessions.layer,
+          NodeServices.layer,
+          NodeCrypto.layer,
+        ),
+      ),
+    ),
+  );
+
+  it.effect.each([
+    "root result",
+    "resume after root result",
+    "completion before buffered start",
+  ] as const)("orders %s arriving during workflow transcript replay", (arrival) =>
+    Effect.gen(function* () {
+      const digestStarted = yield* Deferred.make<void>();
+      const releaseDigest = yield* Deferred.make<void>();
+      const liveFrameOffered = yield* Deferred.make<void>();
+      let pauseDigest = false;
+      yield* Effect.gen(function* () {
+        const harness = yield* makeWorkflowHarnessWithOptions({ close: Queue.shutdown });
+        const taskId = "task-resumed-during-workflow-replay";
+        const taskStart = (toolUseId: string, prompt: string, uuid: string) =>
+          claudeSdkFrame({
+            ...workflowTaskStarted,
+            task_id: taskId,
+            task_type: "local_agent",
+            is_backgrounded: true,
+            subagent_type: "general-purpose",
+            spawn_depth: 1,
+            workflow_name: undefined,
+            tool_use_id: toolUseId,
+            prompt,
+            uuid,
+          });
+        const taskFinished = (toolUseId: string, summary: string, uuid: string) =>
+          claudeSdkFrame({
+            ...workflowNotification({ uuid, status: "completed" }),
+            task_id: taskId,
+            tool_use_id: toolUseId,
+            summary,
+          });
+        yield* harness.runtime.startTurn(
+          makeClaudeTestTurnInput({
+            threadId: harness.threadId,
+            providerThread: harness.providerThread,
+            now: yield* DateTime.now,
+            attemptId: RunAttemptId.make("attempt-workflow-replay-launch"),
+            text: "Run the workflow and a background subagent.",
+            attachments: [],
+          }),
+        );
+        yield* harness.offerAndWait(workflowToolUse);
+        yield* harness.offerAndWait(workflowTaskStarted);
+        yield* harness.offerAndWait(workflowLaunchAck(harness.transcriptDir));
+        yield* harness.offerAndWait(
+          workflowSnapshot({ uuid: "00000000-0000-4000-8000-000000003001", state: "start" }),
+        );
+        if (arrival !== "completion before buffered start") {
+          yield* harness.offerAndWait(
+            taskStart("toolu-initial", "Initial work.", "00000000-0000-4000-8000-000000003002"),
+          );
+        }
+        yield* harness.offerAndWait(
+          makeResultFrame({
+            uuid: "00000000-0000-4000-8000-000000003003",
+            result: "Launched both tasks.",
+          }),
+        );
+        yield* Queue.take(harness.terminalReceipts);
+        yield* harness.offerAndWait(
+          workflowNotification({
+            uuid: "00000000-0000-4000-8000-000000003004",
+            status: "completed",
+          }),
+        );
+        yield* Queue.take(harness.continuationReceipts);
+        if (arrival === "completion before buffered start") {
+          yield* harness.offerAndWait(
+            taskStart("toolu-initial", "Initial work.", "00000000-0000-4000-8000-000000003005"),
+          );
+        } else {
+          yield* harness.offerAndWait(
+            taskFinished(
+              "toolu-initial",
+              "Initial result.",
+              "00000000-0000-4000-8000-000000003005",
+            ),
+          );
+        }
+        if (arrival === "root result") {
+          yield* harness.offerAndWait(
+            claudeSdkFrame({
+              type: "system",
+              subtype: "init",
+              session_id: WAKE_NATIVE_SESSION,
+              uuid: "00000000-0000-4000-8000-000000003006",
+            }),
+          );
+        }
+        pauseDigest = true;
+        const replay = yield* harness.runtime
+          .startTurn(
+            makeClaudeTestTurnInput({
+              threadId: harness.threadId,
+              providerThread: harness.providerThread,
+              now: yield* DateTime.now,
+              attemptId: RunAttemptId.make("attempt-workflow-replay-continuation"),
+              providerTurnOrdinal: 2,
+              text: "Continue.",
+              attachments: [],
+              messageCreatedBy: "agent",
+              messageCreationSource: "provider",
+            }),
+          )
+          .pipe(Effect.forkScoped);
+        yield* Deferred.await(digestStarted);
+        const liveFrames = yield* Effect.gen(function* () {
+          if (arrival === "completion before buffered start") {
+            yield* harness.offerAndWait(
+              taskFinished(
+                "toolu-initial",
+                "Initial result.",
+                "00000000-0000-4000-8000-000000003007",
+              ),
+              liveFrameOffered,
+            );
+            return;
+          }
+          yield* harness.offerAndWait(
+            claudeSdkFrame({
+              ...makeResultFrame({
+                uuid: "00000000-0000-4000-8000-000000003008",
+                result: "Native wake turn finished.",
+              }),
+              origin: { kind: "task-notification" },
+              num_turns: 1,
+            }),
+            liveFrameOffered,
+          );
+          if (arrival === "resume after root result") {
+            yield* harness.offerAndWait(
+              claudeSdkFrame({
+                type: "system",
+                subtype: "init",
+                session_id: WAKE_NATIVE_SESSION,
+                uuid: "00000000-0000-4000-8000-000000003009",
+              }),
+            );
+            yield* harness.offerAndWait(
+              taskStart(
+                "toolu-latest",
+                "Latest live resume.",
+                "00000000-0000-4000-8000-000000003010",
+              ),
+            );
+          }
+        }).pipe(Effect.forkScoped);
+        yield* Deferred.await(liveFrameOffered);
+        yield* Deferred.succeed(releaseDigest, undefined);
+        yield* Fiber.join(replay);
+        yield* Fiber.join(liveFrames);
+        if (arrival === "resume after root result") {
+          yield* Queue.take(harness.terminalReceipts);
+          yield* Queue.take(harness.continuationReceipts);
+          yield* harness.runtime.startTurn(
+            makeClaudeTestTurnInput({
+              threadId: harness.threadId,
+              providerThread: harness.providerThread,
+              now: yield* DateTime.now,
+              attemptId: RunAttemptId.make("attempt-workflow-replay-resume-continuation"),
+              providerTurnOrdinal: 3,
+              text: "Continue.",
+              attachments: [],
+              messageCreatedBy: "agent",
+              messageCreationSource: "provider",
+            }),
+          );
+        }
+        if (arrival !== "root result") {
+          yield* harness.offerAndWait(
+            makeResultFrame({
+              uuid: "00000000-0000-4000-8000-000000003011",
+              result: "Workflow answer delivered.",
+            }),
+          );
+        }
+        yield* Queue.take(harness.terminalReceipts);
+        const latest = harness.events
+          .flatMap((event) =>
+            event.type === "subagent.updated" && event.subagent.nativeTaskRef?.nativeId === taskId
+              ? [event.subagent]
+              : [],
+          )
+          .at(-1);
+        if (arrival === "resume after root result") {
+          assert.equal(latest?.status, "running");
+          assert.equal(latest?.prompt, "Latest live resume.");
+          assert.isNull(latest?.result);
+          assert.isTrue(yield* harness.hasPendingBackgroundWork);
+        } else {
+          assert.equal(latest?.status, "completed");
+          assert.equal(latest?.result, "Initial result.");
+          assert.isFalse(yield* harness.hasPendingBackgroundWork);
+          assert.lengthOf(harness.continuationRequests, 1);
+          yield* harness.runtime.startTurn(
+            makeClaudeTestTurnInput({
+              threadId: harness.threadId,
+              providerThread: harness.providerThread,
+              now: yield* DateTime.now,
+              attemptId: RunAttemptId.make("attempt-workflow-replay-next-user"),
+              providerTurnOrdinal: 3,
+              text: "Next task.",
+              attachments: [],
+            }),
+          );
+        }
+      }).pipe(
+        Effect.provideService(WorkflowAgentTranscriptReadObserver, () =>
+          Effect.gen(function* () {
+            if (pauseDigest) {
+              pauseDigest = false;
+              yield* Deferred.succeed(digestStarted, undefined);
+              yield* Deferred.await(releaseDigest);
+            }
+          }),
+        ),
+      );
     }).pipe(
       Effect.provide(
         Layer.mergeAll(
