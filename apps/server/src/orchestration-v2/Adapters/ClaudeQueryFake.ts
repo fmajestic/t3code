@@ -942,7 +942,20 @@ export const makeFakeClaudeQueryRunner = Effect.fn("ClaudeQueryFake.make")(funct
           : { unavailableMcpServers: options.mcp.unavailableMcpServers }),
         interrupt: Effect.suspend(() => {
           interruptCount += 1;
-          return options.onInterrupt?.(controller, processIndex) ?? Effect.void;
+          return (
+            options.onInterrupt?.(controller, processIndex) ??
+            // Real Claude answers an acknowledged interrupt with an aborted result.
+            controller.emit(
+              ClaudeSdkFrames.result({
+                result: "",
+                subtype: "error_during_execution",
+                isError: true,
+                errors: ["Error: Request was aborted."],
+                terminalReason: "aborted_streaming",
+              }),
+              processIndex,
+            )
+          );
         }),
         close: Effect.suspend(() => {
           closes += 1;

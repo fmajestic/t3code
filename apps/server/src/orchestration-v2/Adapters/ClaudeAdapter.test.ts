@@ -6337,9 +6337,19 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
           query:
             outcome === "interrupt_aborted"
               ? {
-                  onInterrupt: () =>
+                  onInterrupt: (ctrl) =>
                     Deferred.succeed(interruptSent, undefined).pipe(
                       Effect.andThen(Deferred.await(abortReported)),
+                      Effect.andThen(
+                        ctrl.emit(
+                          F.result({
+                            result: "",
+                            subtype: "error_during_execution",
+                            errors: ["Error: Request was aborted."],
+                            terminalReason: "aborted_streaming",
+                          }),
+                        ),
+                      ),
                     ),
                 }
               : {},
@@ -6918,11 +6928,15 @@ describe("ClaudeAdapter rollback", () => {
   );
 
   it.effect.each([
-    { withOutput: true, expectedHeadAfterInterrupt: undefined },
-    { withOutput: false, expectedHeadAfterInterrupt: "00000000-0000-4000-8000-000000025510" },
+    { withOutput: true, expectedHeadAfterInterrupt: undefined, relaunches: false },
+    {
+      withOutput: false,
+      expectedHeadAfterInterrupt: "00000000-0000-4000-8000-000000025510",
+      relaunches: true,
+    },
   ])(
     "interrupted turn after rollback (withOutput=$withOutput) updates resumeSessionAt",
-    ({ withOutput, expectedHeadAfterInterrupt }) =>
+    ({ withOutput, expectedHeadAfterInterrupt, relaunches }) =>
       Effect.gen(function* () {
         const h = yield* makeClaudeHarness();
         const pinnedHead = "00000000-0000-4000-8000-000000025510";
@@ -6960,8 +6974,14 @@ describe("ClaudeAdapter rollback", () => {
           providerTurnOrdinal: 3,
           nativeThreadHasTurns: true,
         });
-        assert.equal(h.claude.processCount(), 2);
-        assert.equal(h.claude.latestOptions()?.resumeSessionAt, expectedHeadAfterInterrupt);
+        assert.equal(
+          h.claude.processCount(),
+          relaunches ? 2 : 1,
+          "the live CLI already holds a stopped turn that replied, so it continues without relaunching",
+        );
+        if (relaunches) {
+          assert.equal(h.claude.latestOptions()?.resumeSessionAt, expectedHeadAfterInterrupt);
+        }
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 
@@ -8053,10 +8073,10 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
   );
 
   it.effect(
-    "lets native SDK acknowledge Stop before closing and bounds an unacknowledged Stop",
+    "keeps the CLI running when the native SDK acknowledges Stop and bounds an unacknowledged Stop",
     () =>
       Effect.gen(function* () {
-        // Graceful Stop maps aborted tool to interrupted and failed tool to failed before close
+        // Graceful Stop maps aborted tool to interrupted and failed tool to failed
         yield* Effect.scoped(
           Effect.gen(function* () {
             let acknowledge: Effect.Effect<void> = Effect.void;
@@ -8143,7 +8163,11 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
               requestRuntimeRestart: true,
             });
             assert.equal((yield* h.awaitTerminal(1)).status, "interrupted");
-            assert.equal(h.claude.closeCount(), 1);
+            assert.equal(
+              h.claude.closeCount(),
+              0,
+              "a follow-up prompt must not wait for Claude to relaunch",
+            );
             assert.lengthOf(h.harness.terminals(), 1);
             const itemStatus = (nativeId: string) =>
               h.harness
@@ -8186,6 +8210,98 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
           }),
         );
       }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect.each([
+    { wroteReply: true, closesAfterStop: 0 },
+    { wroteReply: false, closesAfterStop: 1 },
+  ])(
+    "after a rollback, Stop relaunches the CLI only if the head stays pinned (replied: $wroteReply)",
+    ({ wroteReply, closesAfterStop }) =>
+      Effect.gen(function* () {
+        let acknowledge: Effect.Effect<void> = Effect.void;
+        const h = yield* makeClaudeHarness({
+          query: { onInterrupt: () => Effect.suspend(() => acknowledge) },
+        });
+        const providerThread = {
+          ...h.providerThread,
+          nativeConversationHeadRef: {
+            driver: ClaudeAdapter.CLAUDE_PROVIDER,
+            nativeId: "00000000-0000-4000-8000-000000000630",
+            strength: "weak" as const,
+          },
+        };
+        yield* h.startTurn("Prompt after a rollback", { providerThread });
+        const active = yield* h.harness.awaitEventOf(
+          "provider_turn.updated",
+          (e) => e.providerTurn.status === "running",
+        );
+        if (wroteReply) {
+          yield* h.claude.emitAndWait(
+            F.raw({
+              type: "assistant",
+              parent_tool_use_id: null,
+              message: {
+                id: "msg_rolled_back_thinking",
+                model: "claude-sonnet-4-6",
+                type: "message",
+                role: "assistant",
+                content: [{ type: "thinking", thinking: "Checking the repo", signature: "" }],
+                stop_reason: null,
+                stop_sequence: null,
+                usage: { input_tokens: 1, output_tokens: 1 },
+              },
+            }),
+          );
+        }
+        acknowledge = h.claude.emitAndWait(
+          F.result({
+            result: "",
+            subtype: "error_during_execution",
+            errors: ["Error: Request was aborted."],
+            terminalReason: "aborted_streaming",
+          }),
+        );
+        const closesBeforeStop = h.claude.closeCount();
+        yield* h.runtime.interruptTurn({
+          providerThread,
+          providerTurnId: active.providerTurn.id,
+          requestRuntimeRestart: true,
+        });
+        assert.equal((yield* h.awaitTerminal(1)).status, "interrupted");
+        assert.equal(h.claude.closeCount() - closesBeforeStop, closesAfterStop);
+      }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("closes the CLI on an acknowledged Stop while background work runs", () =>
+    Effect.gen(function* () {
+      let acknowledge: Effect.Effect<void> = Effect.void;
+      const h = yield* makeClaudeHarness({
+        query: { onInterrupt: () => Effect.suspend(() => acknowledge) },
+      });
+      yield* h.startTurn("Run the build in the background, then keep going");
+      const active = yield* h.harness.awaitEventOf(
+        "provider_turn.updated",
+        (e) => e.providerTurn.status === "running",
+      );
+      yield* h.claude.emitAndWait(wakeTaskStarted);
+      acknowledge = h.claude.emitAndWait(
+        F.result({
+          result: "",
+          subtype: "error_during_execution",
+          errors: ["Error: Request was aborted."],
+          terminalReason: "aborted_tools",
+        }),
+      );
+      yield* h.runtime.interruptTurn({
+        providerThread: h.providerThread,
+        providerTurnId: active.providerTurn.id,
+        requestRuntimeRestart: true,
+      });
+      assert.equal((yield* h.awaitTerminal(1)).status, "interrupted");
+      assert.equal(h.claude.closeCount(), 1, "Stop must end the background task with its process");
+      assert.lengthOf(h.harness.terminals(), 1);
+    }).pipe(Effect.provide(layerAdapterTest)),
   );
 
   it.effect(
