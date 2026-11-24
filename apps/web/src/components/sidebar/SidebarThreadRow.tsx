@@ -1780,6 +1780,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     // Outline rows show no time, so the hover controls take their own room instead of covering
     // the traits at the end of the line.
     const controlsTakeRoom = outline && "group-any-hover/sidebar-row:static";
+    const showsWokeButton = inFolder ? isWokeStatus : isWoke;
     return (
       <li
         data-thread-item={threadKey}
@@ -1914,7 +1915,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       "group-any-hover/sidebar-row:pointer-events-none group-any-hover/sidebar-row:absolute group-any-hover/sidebar-row:right-0",
                     // The open menu takes the row's hover, so it holds the label where hover put it.
                     // A Woke label stays in the layout, or the buttons slide from under the pointer.
-                    snoozeMenuOpen && !isWoke && "pointer-events-none absolute right-0 opacity-0",
+                    snoozeMenuOpen &&
+                      !showsWokeButton &&
+                      "pointer-events-none absolute right-0 opacity-0",
+                    showsWokeButton && "order-last",
                   )}
                 >
                   {pendingSync ? (
@@ -1927,7 +1931,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       <AlarmClockIcon aria-hidden className="size-3" />
                       {props.snoozeWakeLabelText}
                     </span>
-                  ) : (inFolder ? isWokeStatus : isWoke) ? (
+                  ) : showsWokeButton ? (
                     <SharedTooltipTrigger
                       holdPositionOnExit
                       render={
@@ -1982,7 +1986,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       onPointerDown={handleActionPointerDown}
                       className={cn(
                         "pointer-events-none absolute inset-y-0 right-0 -mr-1 inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent px-1.5 text-xs text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:opacity-100",
-                        isWoke && "group-any-hover/sidebar-row:static",
+                        isWoke &&
+                          "group-any-hover/sidebar-row:static group-any-hover/sidebar-row:mr-0",
                         controlsTakeRoom,
                       )}
                     >
@@ -2002,7 +2007,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         onPointerDown={handleActionPointerDown}
                         className={cn(
                           "pointer-events-none absolute inset-y-0 right-0 -mr-1 inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent px-1.5 text-xs text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:opacity-100",
-                          isWoke && "group-any-hover/sidebar-row:static",
+                          isWoke &&
+                            "group-any-hover/sidebar-row:static group-any-hover/sidebar-row:mr-0",
                           controlsTakeRoom,
                         )}
                       />
@@ -2020,6 +2026,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     className={cn(
                       "pointer-events-none absolute inset-y-0 right-0 -mr-2 flex items-stretch self-stretch opacity-0 transition-opacity has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100 group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:opacity-100",
                       (isWoke || showSnoozeButton) && "group-any-hover/sidebar-row:static",
+                      isWoke && "group-any-hover/sidebar-row:mr-0",
                       controlsTakeRoom,
                       showSnoozeButton && "has-[:focus-visible]:static",
                       snoozeMenuOpen && "pointer-events-auto static opacity-100",
@@ -2155,7 +2162,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     !hasStatusSlotControls
                       ? undefined
                       : isWokeStatus && statusInSlot && !pendingSync
-                        ? "pointer-events-auto"
+                        ? "pointer-events-auto order-last"
                         : cn(
                             "pointer-events-none group-has-[:focus-visible]/sidebar-status-slot:absolute group-has-[:focus-visible]/sidebar-status-slot:right-0 group-has-[:focus-visible]/sidebar-status-slot:opacity-0 group-any-hover/sidebar-row:absolute group-any-hover/sidebar-row:right-0 group-any-hover/sidebar-row:opacity-0",
                             // The open menu takes the row's hover, so it holds the label where hover
@@ -2218,7 +2225,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                             aria-label={gt`Settle thread`}
                             onClick={handleSettleClick}
                             onPointerDown={handleActionPointerDown}
-                            className="-mr-1 inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent px-1.5 text-xs text-muted-foreground hover:text-foreground"
+                            className={cn(
+                              "inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent px-1.5 text-xs text-muted-foreground hover:text-foreground",
+                              !isWokeStatus && "-mr-1",
+                            )}
                           />
                         }
                         label={
