@@ -58,7 +58,9 @@ it.each([
   search.matches = search.matches.slice(0, lines).map((match) => ({ ...match, path: "a.ts" }));
   search.truncated = truncated;
   try {
-    await using _screen = await render(<ProjectContentSearchDialog onOpenChange={vi.fn()} />);
+    await using _screen = await render(
+      <ProjectContentSearchDialog initialQuery="" onOpenChange={vi.fn()} />,
+    );
     expect(page.getByText(/results? in/).element().textContent).toBe(status);
   } finally {
     Object.assign(search, previous);
@@ -68,7 +70,9 @@ it.each([
 it("ignores composing keys in the search", async () => {
   using openFile = vi.spyOn(useRightPanelStore.getState(), "openFile").mockImplementation(() => {});
   const onOpenChange = vi.fn();
-  await using _screen = await render(<ProjectContentSearchDialog onOpenChange={onOpenChange} />);
+  await using _screen = await render(
+    <ProjectContentSearchDialog initialQuery="" onOpenChange={onOpenChange} />,
+  );
   const input = page.getByRole("combobox");
   await input.fill("計画");
 
@@ -90,7 +94,9 @@ it("ignores composing keys in the search", async () => {
 });
 
 it("keeps typing in the search after clicking an option toggle", async () => {
-  await using _screen = await render(<ProjectContentSearchDialog onOpenChange={vi.fn()} />);
+  await using _screen = await render(
+    <ProjectContentSearchDialog initialQuery="" onOpenChange={vi.fn()} />,
+  );
   const input = page.getByRole("combobox");
   const matchCase = page.getByRole("button", { name: "Match case" });
 
