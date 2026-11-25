@@ -22,6 +22,7 @@ import { resolveShortcutCommand } from "~/keybindings";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 import { observeResize } from "~/lib/observeResize";
 import { FILE_FIND_SCOPE_ATTRIBUTE } from "~/lib/editableFocus";
+import { readSelectionQuery } from "~/lib/selectionQuery";
 import {
   FileSurfaceAction,
   FileSurfaceFailure,
@@ -584,6 +585,12 @@ export default function PdfViewer(props: {
         if (command !== "preview.find") return;
         event.preventDefault();
         event.stopPropagation();
+        const selected = readSelectionQuery(event.target);
+        if (selected) {
+          setQuery(selected);
+          setMatches([]);
+          setFindError(null);
+        }
         if (findOpen) {
           find.current?.focus({ preventScroll: true });
           find.current?.select();

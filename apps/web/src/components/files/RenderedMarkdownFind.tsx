@@ -26,6 +26,7 @@ import { Button } from "~/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import { registerCommands } from "~/shortcuts/dispatcher";
 import { cn } from "~/lib/utils";
+import { readSelectionQuery } from "~/lib/selectionQuery";
 import {
   EMPTY_FIND_SEARCH,
   findCountAt,
@@ -405,7 +406,17 @@ export function RenderedMarkdownFind(props: {
     // A jump of a list that is gone, such as the last file's, never ends.
     jump.current = null;
     if (document.activeElement !== inputRef.current) previousFocus.current = document.activeElement;
-    setFind((current) => ({ ...current, open: true, focusId: current.focusId + 1 }));
+    const selected = readSelectionQuery(document.activeElement);
+    if (selected) {
+      pendingReveal.current = true;
+      setSearch(EMPTY_FIND_SEARCH);
+    }
+    setFind((current) => ({
+      ...current,
+      open: true,
+      query: selected ?? current.query,
+      focusId: current.focusId + 1,
+    }));
   };
   const closeFind = () => {
     pendingReveal.current = false;
