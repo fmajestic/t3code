@@ -27,6 +27,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/in
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { registerCommands } from "~/shortcuts/dispatcher";
 import { cn } from "~/lib/utils";
+import { readSelectionQuery } from "~/lib/selectionQuery";
 import {
   EMPTY_FIND_SEARCH,
   findCountAt,
@@ -419,7 +420,17 @@ export function RenderedMarkdownFind(props: {
     if (!findBarRef.current?.contains(focused)) {
       previousFocus.current = focused;
     }
-    setFind((current) => ({ ...current, open: true, focusId: current.focusId + 1 }));
+    const selected = readSelectionQuery(document.activeElement);
+    if (selected) {
+      pendingReveal.current = true;
+      setSearch(EMPTY_FIND_SEARCH);
+    }
+    setFind((current) => ({
+      ...current,
+      open: true,
+      query: selected ?? current.query,
+      focusId: current.focusId + 1,
+    }));
   };
   const closeFind = () => {
     pendingReveal.current = false;
