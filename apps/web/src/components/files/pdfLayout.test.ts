@@ -1,12 +1,25 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   currentPdfPage,
+  pdfAnchoredScroll,
   pdfFindIncludes,
   pdfFindMatchRuns,
   pdfPageOffsets,
   pdfPageScrollTop,
   visiblePdfPages,
 } from "./pdfLayout";
+
+describe("pdfAnchoredScroll", () => {
+  it("keeps the point under the pointer in place, page gaps unscaled", () => {
+    // Two square pages at width 400 sit at 16..416 and 432..832, centred at left 50 in 500px.
+    expect(
+      pdfAnchoredScroll([1, 1], 500, { top: 0, left: 0, width: 400 }, 800, { x: 250, y: 216 }),
+    ).toEqual({ top: 200, left: 166 });
+    expect(
+      pdfAnchoredScroll([1, 1], 500, { top: 500, left: 0, width: 400 }, 800, { x: 0, y: 0 }).top,
+    ).toBe(832 + 68 * 2);
+  });
+});
 
 describe("mixed-height page layout", () => {
   // A short banner page, a letter page, then a page half as tall as it is wide.
