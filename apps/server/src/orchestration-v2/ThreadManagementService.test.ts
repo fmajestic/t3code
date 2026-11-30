@@ -12,6 +12,7 @@ import {
   ProviderInstanceId,
   ProviderThreadId,
   ProviderTurnId,
+  RunId,
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts";
@@ -215,6 +216,65 @@ it.effect(
         createdBy: "agent",
         creationSource: "server",
       });
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect(
+  "the dispatch chokepoint checks a delegated task against the project its child runs in",
+  () => {
+    const parentProjectId = ProjectId.make("project:thread-management:delegate-parent");
+    const childProjectId = ProjectId.make("project:thread-management:delegate-child");
+    const parentThreadId = ThreadId.make("thread:thread-management:delegate-parent");
+    const instanceId = ProviderInstanceId.make("codex_work");
+    const layer = makeLayer({
+      adapters: [makeStubAdapter(instanceId)],
+      settings: {
+        providerInstances: { [instanceId]: { driver: "codex", enabled: true } },
+        projectSettingsOverrides: {
+          [childProjectId]: { providerInstances: { [instanceId]: { enabled: false } } },
+        },
+      },
+    });
+
+    return Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const threads = yield* ThreadManagementService.ThreadManagementService;
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("command:delegate-chokepoint:create"),
+        threadId: parentThreadId,
+        projectId: parentProjectId,
+        title: "Delegating parent",
+        modelSelection: { instanceId, model: "gpt-5.4" },
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+      });
+
+      const error = yield* Effect.flip(
+        threads.dispatch({
+          type: "delegated_task.request",
+          commandId: CommandId.make("command:delegate-chokepoint:request"),
+          parentThreadId,
+          parentRunId: RunId.make("run:delegate-chokepoint"),
+          parentNodeId: "node:delegate-chokepoint",
+          task: "Run the trial.",
+          modelSelection: { instanceId, model: "gpt-5.4" },
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          projectId: childProjectId,
+          createdBy: "agent",
+          creationSource: "mcp",
+        } as OrchestrationV2Command),
+      );
+      expect(error).toBeInstanceOf(
+        ThreadManagementService.ThreadManagementProviderInstanceDisabledError,
+      );
+      expect(error).toMatchObject({ projectId: childProjectId, instanceId });
     }).pipe(Effect.provide(layer));
   },
 );
