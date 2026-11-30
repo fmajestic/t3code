@@ -177,6 +177,47 @@ it.effect(
 );
 
 it.effect(
+  "the dispatch chokepoint checks a delegated task against the project its child runs in",
+  () => {
+    const parentProjectId = ProjectId.make("project:thread-management:chokepoint");
+    const childProjectId = ProjectId.make("project:thread-management:chokepoint-child");
+    const instanceId = ProviderInstanceId.make("codex_work");
+    const dispatched: Array<string> = [];
+    const layerTest = layerDispatchChokepointTest(
+      ServerSettings.layerTest({
+        providerInstances: { [instanceId]: { driver: "codex", enabled: true } },
+        projectSettingsOverrides: {
+          [childProjectId]: { providerInstances: { [instanceId]: { enabled: false } } },
+        },
+      }),
+    )(dispatched);
+    const request = (projectId: ProjectId) =>
+      ({
+        type: "delegated_task.request",
+        commandId: CommandId.make(`command:thread-management:delegate:${projectId}`),
+        parentThreadId: ThreadId.make("thread:thread-management:chokepoint"),
+        parentRunId: RunId.make("run:thread-management:chokepoint"),
+        parentNodeId: "node:thread-management:chokepoint",
+        task: "Run the trial.",
+        modelSelection: { instanceId, model: "test" },
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        projectId,
+        createdBy: "agent",
+        creationSource: "mcp",
+      }) as OrchestrationV2Command;
+
+    return Effect.gen(function* () {
+      const threads = yield* ThreadManagementService.ThreadManagementService;
+      const error = yield* Effect.flip(threads.dispatch(request(childProjectId)));
+      expect(error).toMatchObject({ projectId: childProjectId, instanceId });
+      yield* threads.dispatch(request(parentProjectId));
+      expect(dispatched).toEqual(["delegated_task.request"]);
+    }).pipe(Effect.provide(layerTest));
+  },
+);
+
+it.effect(
   "a replay of an already-accepted command id dispatches despite the instance now being disabled",
   () => {
     const projectId = ProjectId.make("project:thread-management:chokepoint");

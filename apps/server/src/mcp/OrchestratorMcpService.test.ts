@@ -2466,6 +2466,224 @@ describe("OrchestratorMcpService provider resolution", () => {
       ),
   );
 
+  describe("delegation into another project", () => {
+    const otherProjectId = ProjectId.make("project:mcp-providers-other");
+    const otherRoot = "/work/other";
+    const altInstanceId = ProviderInstanceId.make("codex-alt");
+    const delegateElsewhere = (input: {
+      readonly projectId: ProjectId;
+      readonly isolation?: "worktree";
+      readonly nonGitProject?: boolean;
+    }) =>
+      Effect.gen(function* () {
+        const commands: Array<Record<string, unknown>> = [];
+        const enablementProjects: Array<ProjectId> = [];
+        const nonGitChecks: Array<ProjectId> = [];
+        const resolvedCwds: Array<string> = [];
+        const worktreeRepositoryRequests: Array<{
+          readonly projectId: ProjectId;
+          readonly parentWorktreePath: string | null;
+        }> = [];
+        const task = {
+          id: taskId,
+          threadId: parentThreadId,
+          origin: "app_owned",
+          childThreadId,
+          providerInstanceId: altInstanceId,
+          model: "gpt-5.4",
+          status: "running",
+          result: null,
+        };
+        const parent = () => {
+          const projection = parentProjection(commands.length > 0 ? [task] : []);
+          return {
+            ...projection,
+            thread: {
+              ...projection.thread,
+              archivedAt: null,
+              branch: "feature/parent",
+              worktreePath: "/work/parent-worktree",
+            },
+          } as OrchestrationV2ThreadProjection;
+        };
+        const dependencies = Layer.mergeAll(
+          NodeServices.layer,
+          NodeCrypto.layer,
+          Layer.mock(ThreadManagementService.ThreadManagementService)({
+            hasReceipt: () => Effect.succeed(false),
+            getThreadRecords: (threadId) =>
+              Effect.sync(() => (threadId === parentThreadId ? parent() : childProjection)),
+            isProviderInstanceEnabledForProject: ({ projectId, instanceId }) =>
+              Effect.sync(() => {
+                enablementProjects.push(projectId);
+                // The other project turns off the caller's own instance.
+                return projectId !== otherProjectId || instanceId !== codexInstanceId;
+              }),
+            dispatch: (command) =>
+              Effect.sync(() => {
+                commands.push(command as unknown as Record<string, unknown>);
+                return {
+                  sequence: 1,
+                  storedEvents: [{ event: { type: "subagent.updated", payload: task } }],
+                } as never;
+              }),
+          }),
+          ServerSettings.layerTest(),
+          providerRegistryLayer(
+            [codexInstanceId, altInstanceId].map((instanceId) =>
+              providerSnapshot({
+                instanceId,
+                driver: ProviderDriverKind.make("codex"),
+                model: "gpt-5.4",
+              }),
+            ),
+          ),
+          adapterRegistryLayer([codexInstanceId, altInstanceId]),
+          Layer.mock(ProjectService.ProjectService)({
+            getById: (id) =>
+              id === otherProjectId
+                ? Effect.succeedSome({
+                    id: otherProjectId,
+                    title: "other",
+                    workspaceRoot: otherRoot,
+                  } as never)
+                : id === projectId
+                  ? Effect.succeedSome({
+                      id,
+                      title: "parent",
+                      workspaceRoot: "/work/parent",
+                    } as never)
+                  : Effect.succeedNone,
+          }),
+          Layer.mock(SecretRequests.SecretRequests)({}),
+          Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+          Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+        );
+        const layerService = OrchestratorMcpService.layer.pipe(
+          Layer.provide(
+            Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+              isNonGitProject: (id) =>
+                Effect.sync(() => {
+                  nonGitChecks.push(id);
+                  return input.nonGitProject === true;
+                }),
+              childWorktreeRepositories: (request) =>
+                Effect.sync(() => {
+                  worktreeRepositoryRequests.push(request);
+                  return undefined;
+                }),
+            }),
+          ),
+          Layer.provide(
+            Layer.mock(GitVcsDriver.GitVcsDriver)({
+              resolveCommit: ({ cwd, revision }) =>
+                Effect.sync(() => {
+                  resolvedCwds.push(cwd);
+                  return {
+                    commitSha: revision === "HEAD" ? "other-head-sha" : revision,
+                  } as never;
+                }),
+            }),
+          ),
+          Layer.provide(dependencies),
+        );
+        const result = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
+          Effect.flatMap((service) =>
+            service.delegateTask(scope, {
+              task: "Run the trial.",
+              target: { driverKind: ProviderDriverKind.make("codex"), projectId: input.projectId },
+              ...(input.isolation === undefined ? {} : { isolation: input.isolation }),
+              mode: "async",
+              clientRequestId: `elsewhere-${input.projectId}-${input.isolation ?? "shared"}`,
+            }),
+          ),
+          Effect.provide(layerService),
+          Effect.result,
+        );
+        return {
+          result,
+          commands,
+          enablementProjects,
+          nonGitChecks,
+          resolvedCwds,
+          worktreeRepositoryRequests,
+        };
+      });
+
+    it.effect("runs the child in the named project, picking an instance it enables", () =>
+      Effect.gen(function* () {
+        const { result, commands, enablementProjects } = yield* delegateElsewhere({
+          projectId: otherProjectId,
+        });
+        assert.isTrue(Result.isSuccess(result));
+        assert.equal(commands.length, 1);
+        assert.equal(commands[0]!.projectId, otherProjectId);
+        assert.isUndefined(commands[0]!.workspaceStrategy);
+        assert.equal(
+          (commands[0]!.modelSelection as { instanceId: string }).instanceId,
+          altInstanceId,
+        );
+        assert.deepEqual([...new Set(enablementProjects)], [otherProjectId]);
+      }),
+    );
+
+    it.effect("gives a worktree child a checkout from the named project's HEAD", () =>
+      Effect.gen(function* () {
+        const { result, commands, nonGitChecks, resolvedCwds } = yield* delegateElsewhere({
+          projectId: otherProjectId,
+          isolation: "worktree",
+        });
+        assert.isTrue(Result.isSuccess(result));
+        assert.deepEqual(nonGitChecks, [otherProjectId]);
+        assert.deepEqual(resolvedCwds, [otherRoot]);
+        assert.deepEqual(commands[0]!.workspaceStrategy, {
+          type: "worktree",
+          baseRef: "other-head-sha",
+          startFromOrigin: false,
+        });
+      }),
+    );
+
+    it.effect("gives a worktree child in a plain project folder each repository's HEAD", () =>
+      Effect.gen(function* () {
+        const { commands, nonGitChecks, worktreeRepositoryRequests } = yield* delegateElsewhere({
+          projectId: otherProjectId,
+          isolation: "worktree",
+          nonGitProject: true,
+        });
+        assert.deepEqual(nonGitChecks, [otherProjectId]);
+        assert.deepEqual(worktreeRepositoryRequests, [
+          { projectId: otherProjectId, parentWorktreePath: null },
+        ]);
+        assert.deepEqual(commands[0]!.workspaceStrategy, { type: "worktree", baseRef: "HEAD" });
+      }),
+    );
+
+    it.effect("refuses a project that does not exist", () =>
+      Effect.gen(function* () {
+        const missing = ProjectId.make("project:mcp-providers-missing");
+        const { result, commands } = yield* delegateElsewhere({ projectId: missing });
+        assert.isTrue(Result.isFailure(result));
+        if (Result.isFailure(result)) {
+          assert.deepInclude(result.failure, {
+            code: "invalid_request",
+            message: `Project ${missing} was not found.`,
+          });
+        }
+        assert.deepEqual(commands, []);
+      }),
+    );
+
+    it.effect("keeps the caller's own project id a same-project delegation", () =>
+      Effect.gen(function* () {
+        const { result, commands, enablementProjects } = yield* delegateElsewhere({ projectId });
+        assert.isTrue(Result.isSuccess(result));
+        assert.isUndefined(commands[0]!.projectId);
+        assert.deepEqual([...new Set(enablementProjects)], [projectId]);
+      }),
+    );
+  });
+
   it.effect("driver-only delegation skips an instance the project turned off", () =>
     Effect.gen(function* () {
       const altInstanceId = ProviderInstanceId.make("codex-alt");

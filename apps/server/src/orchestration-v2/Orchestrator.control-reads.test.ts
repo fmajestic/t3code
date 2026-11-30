@@ -1236,6 +1236,67 @@ it.effect("settles only the stopped run's background work, once", () =>
   }).pipe(Effect.provide(layerTest)),
 );
 
+it.effect("puts a delegated child in its own project without the parent's checkout", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const parentThreadId = ThreadId.make("thread:cross-project-parent");
+    const parentProjectId = ProjectId.make("project:cross-project-parent");
+    const childProjectId = ProjectId.make("project:cross-project-child");
+    yield* orchestrator.dispatch({
+      type: "thread.create",
+      commandId: CommandId.make("create-cross-project-parent"),
+      threadId: parentThreadId,
+      projectId: parentProjectId,
+      title: "Parent in another project",
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: "feature/parent",
+      worktreePath: "/repo-a-worktree",
+      createdBy: "user",
+      creationSource: "web",
+    });
+    yield* orchestrator.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make("start-cross-project-parent"),
+      threadId: parentThreadId,
+      messageId: MessageId.make("message:cross-project-parent"),
+      text: "Run a trial in the other repository",
+      attachments: [],
+      dispatchMode: { type: "start_immediately" },
+      createdBy: "user",
+      creationSource: "web",
+    });
+    const parentRun = (yield* projections.getThreadProjection(parentThreadId)).runs[0]!;
+    yield* orchestrator.dispatch({
+      type: "delegated_task.request",
+      commandId: CommandId.make("delegate-cross-project"),
+      parentThreadId,
+      parentRunId: parentRun.id,
+      parentNodeId: parentRun.rootNodeId!,
+      task: "Run the trial",
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      projectId: childProjectId,
+      createdBy: "agent",
+      creationSource: "mcp",
+    });
+    const task = (yield* projections.getThreadProjection(parentThreadId)).subagents[0]!;
+    const child = yield* projections.getThreadProjection(task.childThreadId!);
+    assert.equal(child.thread.projectId, childProjectId);
+    assert.isNull(child.thread.branch);
+    assert.isNull(child.thread.worktreePath);
+    assert.deepEqual(child.thread.lineage, {
+      parentThreadId,
+      relationshipToParent: "subagent",
+      rootThreadId: parentThreadId,
+    });
+    assert.equal(task.status, "running");
+  }).pipe(Effect.provide(layerTest)),
+);
+
 it.effect("wakes the parent once when its delegated task asks a question", () =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
