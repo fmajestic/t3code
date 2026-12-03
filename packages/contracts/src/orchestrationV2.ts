@@ -2351,6 +2351,7 @@ function turnItemSchema<T extends Schema.DateTimeUtc | Schema.DateTimeUtcFromStr
       type: Schema.Literal("compaction"),
       driver: Schema.NullOr(ProviderDriverKind),
       summary: Schema.optional(Schema.String),
+      summaryOmitted: Schema.optional(Schema.Boolean),
       beforeTokenCount: Schema.optional(NonNegativeInt),
       afterTokenCount: Schema.optional(NonNegativeInt),
     }),
