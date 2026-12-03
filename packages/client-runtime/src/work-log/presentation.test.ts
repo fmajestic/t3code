@@ -480,7 +480,7 @@ describe("contextCompactionLabel", () => {
         startedAt: DateTime.makeUnsafe("2026-01-01T00:00:00.000Z"),
         completedAt,
       }),
-    ).toBe("Context compacted 436K → 19.3K tokens in 16s");
+    ).toBe("Context compacted: 436K → 19.3K tokens in 16s");
   });
 
   it("shows the starting token count while running", () => {
@@ -503,6 +503,6 @@ describe("contextCompactionLabel", () => {
         startedAt: completedAt,
         completedAt,
       }),
-    ).toBe("Context compacted 436K → 19.3K tokens");
+    ).toBe("Context compacted: 436K → 19.3K tokens");
   });
 });

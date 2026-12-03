@@ -109,12 +109,12 @@ export function contextCompactionLabel(item: CompactionLabelItem, resolve: M = m
   const duration = contextCompactionDuration(item);
   if (tokens && duration) {
     return resolve(
-      msg`Context compacted ${{ before: tokens.before }} → ${{ after: tokens.after }} tokens in ${{ duration }}`,
+      msg`Context compacted: ${{ before: tokens.before }} → ${{ after: tokens.after }} tokens in ${{ duration }}`,
     );
   }
   if (tokens) {
     return resolve(
-      msg`Context compacted ${{ before: tokens.before }} → ${{ after: tokens.after }} tokens`,
+      msg`Context compacted: ${{ before: tokens.before }} → ${{ after: tokens.after }} tokens`,
     );
   }
   if (duration) return resolve(msg`Context compacted in ${{ duration }}`);
