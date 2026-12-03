@@ -298,7 +298,12 @@ describe("deriveMessagesTimelineRows", () => {
             ...fixture.visibleTurnItems.slice(0, -1),
             {
               ...compact,
-              item: { ...compact.item, status: "completed", afterTokenCount: 19_000 },
+              item: {
+                ...compact.item,
+                status: "completed",
+                afterTokenCount: 19_000,
+                summaryOmitted: true,
+              },
             },
           ],
           optimisticMessages: [],
@@ -306,9 +311,13 @@ describe("deriveMessagesTimelineRows", () => {
       });
       expect(completedRows.find((row) => row.kind === "context-compaction")).toMatchObject({
         active: false,
-        label: "Context compacted 899K → 19K tokens",
+        label: "Context compacted: 899K → 19K tokens",
         tokenCounts: { before: "899K", after: "19K" },
+        summaryItem: { threadId: compact.sourceThreadId, itemId: compact.sourceItemId },
       });
+      expect(runningRows.find((row) => row.kind === "context-compaction")).not.toHaveProperty(
+        "summaryItem",
+      );
       expect(completedRows.at(-1)?.kind).toBe("thinking");
 
       const settledRows = deriveMessagesTimelineRows({

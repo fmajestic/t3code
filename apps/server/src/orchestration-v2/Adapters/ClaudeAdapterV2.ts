@@ -3323,8 +3323,8 @@ function nextClaudeGoal(
   };
 }
 
-/** What a blocking Stop hook told Claude when it continued the root turn, or undefined. */
-function claudeStopHookFeedback(message: SDKMessage): string | undefined {
+/** The text of a root user message the CLI wrote itself, or undefined. */
+function claudeSyntheticUserText(message: SDKMessage): string | undefined {
   if (
     message.type !== "user" ||
     message.parent_tool_use_id !== null ||
@@ -3332,13 +3332,17 @@ function claudeStopHookFeedback(message: SDKMessage): string | undefined {
   ) {
     return undefined;
   }
-  const prefix = "Stop hook feedback:\n";
   const content = message.message.content;
-  const text =
-    typeof content === "string"
-      ? content
-      : content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("");
-  return text.startsWith(prefix) ? text.slice(prefix.length) : undefined;
+  return typeof content === "string"
+    ? content
+    : content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("");
+}
+
+/** What a blocking Stop hook told Claude when it continued the root turn, or undefined. */
+function claudeStopHookFeedback(message: SDKMessage): string | undefined {
+  const prefix = "Stop hook feedback:\n";
+  const text = claudeSyntheticUserText(message);
+  return text?.startsWith(prefix) ? text.slice(prefix.length) : undefined;
 }
 
 /** The CLI confirms a goal change as a synthetic reply; the goal row shows that change instead. */
@@ -6061,6 +6065,8 @@ interface ActiveClaudeTurnContext {
   readonly toolCalls: Map<string, ActiveClaudeToolCall>;
   // A successful status can precede the boundary that supplies its token counts.
   compaction: Extract<OrchestrationV2TurnItem, { type: "compaction" }> | null;
+  // The CLI sends the summary as the first conversation message after the boundary.
+  awaitingCompactionSummary: Extract<OrchestrationV2TurnItem, { type: "compaction" }> | null;
   readonly ignoredTaskIds: Set<string>;
   readonly announcedUsageLimits: Set<string>;
   authenticationFailureMessage: string | undefined;
@@ -12625,6 +12631,21 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             yield* liveQuery.query.close.pipe(Effect.ignore);
             return;
           }
+          if (
+            context.awaitingCompactionSummary !== null &&
+            (message.type === "user" || message.type === "assistant" || message.type === "result")
+          ) {
+            const compacted = context.awaitingCompactionSummary;
+            context.awaitingCompactionSummary = null;
+            const summary = claudeSyntheticUserText(message)?.trim();
+            if (summary) {
+              yield* emitProviderEvent({
+                type: "turn_item.updated",
+                driver: CLAUDE_PROVIDER,
+                turnItem: { ...compacted, summary, updatedAt: yield* DateTime.now },
+              });
+            }
+          }
           const stopHookFeedback = claudeStopHookFeedback(message);
           if (
             message.type === "user" &&
@@ -13042,27 +13063,29 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               rawDurationMs > 0
                 ? Math.round(rawDurationMs)
                 : undefined;
+            const compacted = {
+              ...compaction,
+              status: "completed",
+              title: "Context compacted",
+              // A compaction whose status event was missed only learns its length here.
+              startedAt:
+                context.compaction === null && durationMs !== undefined
+                  ? DateTime.subtract(now, { milliseconds: durationMs })
+                  : compaction.startedAt,
+              completedAt: compaction.completedAt ?? now,
+              updatedAt: now,
+              ...(message.compact_metadata.pre_tokens === undefined
+                ? {}
+                : { beforeTokenCount: message.compact_metadata.pre_tokens }),
+              ...(afterTokenCount === undefined ? {} : { afterTokenCount }),
+            } satisfies OrchestrationV2TurnItem;
             yield* emitProviderEvent({
               type: "turn_item.updated",
               driver: CLAUDE_PROVIDER,
-              turnItem: {
-                ...compaction,
-                status: "completed",
-                title: "Context compacted",
-                // A compaction whose status event was missed only learns its length here.
-                startedAt:
-                  context.compaction === null && durationMs !== undefined
-                    ? DateTime.subtract(now, { milliseconds: durationMs })
-                    : compaction.startedAt,
-                completedAt: compaction.completedAt ?? now,
-                updatedAt: now,
-                ...(message.compact_metadata.pre_tokens === undefined
-                  ? {}
-                  : { beforeTokenCount: message.compact_metadata.pre_tokens }),
-                ...(afterTokenCount === undefined ? {} : { afterTokenCount }),
-              },
+              turnItem: compacted,
             });
             context.compaction = null;
+            context.awaitingCompactionSummary = compacted;
             return;
           }
 
@@ -15828,6 +15851,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               compactionTokens: undefined,
               toolCalls: new Map(),
               compaction: null,
+              awaitingCompactionSummary: null,
               ignoredTaskIds: new Set(),
               announcedUsageLimits: new Set(),
               authenticationFailureMessage: undefined,

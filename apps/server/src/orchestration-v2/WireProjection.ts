@@ -486,6 +486,12 @@ function projectTurnItemForWireBase(item: OrchestrationV2TurnItem): Orchestratio
       const { summary: _summary, ...projected } = item;
       return projected;
     }
+    case "compaction": {
+      // A failed compaction's summary is its one-line reason, shown inline.
+      if (item.status === "failed" || !item.summary?.trim()) return item;
+      const { summary: _summary, ...projected } = item;
+      return { ...projected, summaryOmitted: true };
+    }
     case "command_execution": {
       const { output, ...projected } = item;
       // A successful search can print "ENOENT" or "exit code 2", so output text

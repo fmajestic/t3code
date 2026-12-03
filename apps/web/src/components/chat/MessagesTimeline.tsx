@@ -138,7 +138,13 @@ import {
   type TimelineRow,
 } from "./timelineRowContext";
 import { McpServerIconsProvider } from "./McpServerIconsContext";
-import { TimelineRowTimestamp, ActivityShimmerOverlay } from "./TimelineRowParts";
+import {
+  TimelineRowTimestamp,
+  ActivityShimmerOverlay,
+  MESSAGE_HEADING_LEVEL,
+} from "./TimelineRowParts";
+import ChatMarkdown from "../ChatMarkdown";
+import { useTurnItemDetail } from "../../state/queries";
 import {
   WorkGroupSection,
   WorkingTimelineRow,
@@ -2094,11 +2100,20 @@ function ContextCompactionTimelineRow({
 }) {
   const gt = useGT();
   const m = useMessages();
+  const ctx = use(TimelineRowCtx);
   const { compactingTokenCount } = use(TimelineRowActivityCtx);
+  const { expandedEntries } = ctx.workGroupViewState;
+  const [expanded, setExpanded] = useState(() => expandedEntries.has(row.id));
+  const toggle = () => {
+    ctx.onToggleWorkEntry(row.id);
+    if (expanded) expandedEntries.delete(row.id);
+    else expandedEntries.add(row.id);
+    setExpanded(!expanded);
+  };
   const label =
     row.title && row.compacted
       ? row.tokenCounts
-        ? gt`${{ title: row.title }} ${{ before: row.tokenCounts.before }} → ${{ after: row.tokenCounts.after }} tokens`
+        ? gt`${{ title: row.title }}: ${{ before: row.tokenCounts.before }} → ${{ after: row.tokenCounts.after }} tokens`
         : row.title
       : row.label;
   const content = (
@@ -2119,13 +2134,13 @@ function ContextCompactionTimelineRow({
         <>
           {row.title ? (
             <T>
-              <Var>{row.title}</Var> <Var>{row.tokenCounts.before}</Var>
+              <Var>{row.title}</Var>: <Var>{row.tokenCounts.before}</Var>
               <ArrowRightIcon aria-hidden="true" className="size-3" />
               <Var>{row.tokenCounts.after}</Var> tokens
             </T>
           ) : (
             <T>
-              Context compacted <Var>{row.tokenCounts.before}</Var>
+              Context compacted: <Var>{row.tokenCounts.before}</Var>
               <ArrowRightIcon aria-hidden="true" className="size-3" />
               <Var>{row.tokenCounts.after}</Var> tokens
             </T>
@@ -2143,16 +2158,48 @@ function ContextCompactionTimelineRow({
       ) : null}
     </span>
   );
+  const line = (
+    <span
+      aria-hidden="true"
+      className={cn("h-px flex-1", row.failed ? "bg-destructive/30" : "bg-border/70")}
+    />
+  );
+  const rowClassName = cn(
+    "mx-auto flex w-full max-w-(--chat-content-max-width) items-center gap-3 py-1 text-xs",
+    row.failed ? "text-destructive" : "text-muted-foreground",
+  );
+  if (row.summaryItem) {
+    return (
+      <div className="mx-auto w-full max-w-(--chat-content-max-width)">
+        <div className={rowClassName}>
+          {line}
+          <button
+            type="button"
+            aria-expanded={expanded}
+            data-scroll-anchor-ignore
+            onClick={toggle}
+            className="flex min-w-0 cursor-pointer items-center gap-1 rounded-md px-1 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+          >
+            {content}
+            {expanded ? (
+              <ChevronDownIcon aria-hidden="true" className="size-3 shrink-0" />
+            ) : (
+              <ChevronRightIcon aria-hidden="true" className="size-3 shrink-0" />
+            )}
+          </button>
+          {line}
+        </div>
+        {expanded ? <ContextCompactionSummary item={row.summaryItem} /> : null}
+      </div>
+    );
+  }
   return (
     <div
       role="separator"
       aria-label={row.failure ? `${label}: ${row.failure}` : label}
-      className={cn(
-        "mx-auto flex w-full max-w-(--chat-content-max-width) items-center gap-3 py-1 text-xs",
-        row.failed ? "text-destructive" : "text-muted-foreground",
-      )}
+      className={rowClassName}
     >
-      <span className={cn("h-px flex-1", row.failed ? "bg-destructive/30" : "bg-border/70")} />
+      {line}
       <span
         ref={row.active ? observeVisibleAnimation : undefined}
         className="relative min-w-0 overflow-hidden"
@@ -2160,7 +2207,45 @@ function ContextCompactionTimelineRow({
         {content}
         {row.active ? <ActivityShimmerOverlay>{content}</ActivityShimmerOverlay> : null}
       </span>
-      <span className={cn("h-px flex-1", row.failed ? "bg-destructive/30" : "bg-border/70")} />
+      {line}
+    </div>
+  );
+}
+
+function ContextCompactionSummary({
+  item,
+}: {
+  item: NonNullable<Extract<TimelineRow, { kind: "context-compaction" }>["summaryItem"]>;
+}) {
+  const gt = useGT();
+  const ctx = use(TimelineRowCtx);
+  const detail = useTurnItemDetail(
+    { environmentId: ctx.activeThreadEnvironmentId, ...item },
+    ctx.turnItemSource?.detail,
+  );
+  const fetched = detail.data?.item;
+  const summary = fetched?.type === "compaction" ? fetched.summary?.trim() : undefined;
+  return (
+    <div className="mt-1 mb-2 max-h-96 overflow-auto rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-sm select-text">
+      {summary ? (
+        <ChatMarkdown
+          className="text-foreground"
+          text={summary}
+          cwd={ctx.markdownCwd}
+          threadRef={ctx.threadRef ?? undefined}
+          skills={ctx.skills}
+          headingLevelOffset={MESSAGE_HEADING_LEVEL}
+          onUseArtifactTemplate={ctx.onUseArtifactTemplate}
+          onImageExpand={ctx.onImageExpand}
+          lineBreaks
+        />
+      ) : detail.isPending ? (
+        <Skeleton className="h-4 w-2/3" />
+      ) : (
+        <span className="text-muted-foreground">
+          {detail.error ?? gt`The summary is no longer available.`}
+        </span>
+      )}
     </div>
   );
 }

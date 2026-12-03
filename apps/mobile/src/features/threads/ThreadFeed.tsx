@@ -134,6 +134,8 @@ import {
   resolveViewedImageAsset,
   viewedImageMarkdownSource,
 } from "@t3tools/client-runtime/work-log/presentation";
+import { turnItemNeedsDetailFetch } from "@t3tools/client-runtime/work-log/item-detail";
+import { useTurnItemDetail } from "../../state/queries";
 import {
   renderCodexInlineDirectivesAsMarkdown,
   splitCodexArtifactTemplateMarkdown,
@@ -1983,7 +1985,7 @@ function compactionLabel(
     title === undefined || !compacted
       ? label
       : tokens
-        ? m(msg`${{ title }} ${{ before: tokens.before }} → ${{ after: tokens.after }} tokens`)
+        ? m(msg`${{ title }}: ${{ before: tokens.before }} → ${{ after: tokens.after }} tokens`)
         : title;
   // Non-breaking spaces keep "549K → 16.8K tokens" on one line when the label wraps.
   return text.replace(/ (→|tokens)/g, "\u00A0$1").replace(/→ /g, "→\u00A0");
@@ -2411,7 +2413,10 @@ function renderFeedEntry(
     const labels = props.compactionLabelsByEntryId.get(entry.id);
     const failure =
       item.type === "compaction" && item.status === "failed" ? item.summary?.trim() : undefined;
-    return (
+    const summaryRow =
+      !active && turnItemNeedsDetailFetch(item) ? entry.activities[0]!.projectedItem : null;
+    const expanded = summaryRow !== null && (props.expandedWorkRows[entry.id] ?? false);
+    const divider = (
       <ThreadContextDivider
         label={
           failure
@@ -2426,7 +2431,35 @@ function renderFeedEntry(
         iconColor={iconSubtleColor}
         active={active}
         failed={item.status === "failed"}
-      />
+      >
+        {summaryRow ? (
+          <ThreadDisclosureChevron
+            expanded={expanded}
+            collapsedDirection="down"
+            size={10}
+            tintColor={iconSubtleColor}
+          />
+        ) : null}
+      </ThreadContextDivider>
+    );
+    if (summaryRow === null) return divider;
+    return (
+      <View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          onPress={() => props.onToggleWorkRow(entry.id, entry.id)}
+        >
+          {divider}
+        </Pressable>
+        {expanded ? (
+          <ContextCompactionSummary
+            environmentId={props.environmentId}
+            row={summaryRow}
+            renderMarkdown={props.renderReasoning}
+          />
+        ) : null}
+      </View>
     );
   }
 
@@ -2950,6 +2983,37 @@ function renderFeedEntry(
       renderReasoning={props.renderReasoning}
       onPressPreview={props.onPressPreview}
     />
+  );
+}
+
+function ContextCompactionSummary(props: {
+  readonly environmentId: EnvironmentId;
+  readonly row: OrchestrationV2ProjectedTurnItem;
+  readonly renderMarkdown: (text: string) => ReactNode;
+}) {
+  const gt = useGT();
+  const detail = useTurnItemDetail({ environmentId: props.environmentId, row: props.row });
+  const fetched = detail.data?.item;
+  const summary = fetched?.type === "compaction" ? fetched.summary?.trim() : undefined;
+  return (
+    <ScrollView
+      nestedScrollEnabled
+      directionalLockEnabled
+      showsVerticalScrollIndicator
+      className="-mt-1 mb-3 max-h-96 rounded-xl border border-separator px-3 py-2"
+    >
+      {summary ? (
+        props.renderMarkdown(summary)
+      ) : (
+        <Text className="text-xs text-foreground-muted">
+          {detail.error
+            ? gt`Couldn't load the summary: ${{ error: detail.error }}`
+            : detail.data
+              ? gt`The summary is no longer available.`
+              : gt`Loading summary…`}
+        </Text>
+      )}
+    </ScrollView>
   );
 }
 

@@ -87,6 +87,21 @@ describe("orchestration V2 wire projection", () => {
     expect(item.summary).toBe("PRIVATE_HANDOFF_TRANSCRIPT");
   });
 
+  it("leaves a compaction's summary to the detail read, and a failure's reason inline", () => {
+    const item = {
+      ...base,
+      type: "compaction" as const,
+      driver: ProviderDriverKind.make("claudeAgent"),
+      summary: "COMPACTED_CONTEXT",
+    };
+    const projected = projectTurnItemForWire(item);
+    expect(projected).not.toHaveProperty("summary");
+    expect(decodeTurnItem(projected)).toMatchObject({ summaryOmitted: true });
+    expect(projectTurnItemForDetail(item)).toMatchObject({ summary: "COMPACTED_CONTEXT" });
+    const failed = { ...item, status: "failed" as const, summary: "Could not compact." };
+    expect(projectTurnItemForWire(failed)).toBe(failed);
+  });
+
   it("keeps transcript bodies out of shell rows", () => {
     const now = DateTime.makeUnsafe("2026-08-13T00:00:00.000Z");
     const threadId = ThreadId.make("thread-shell-budget");

@@ -327,6 +327,8 @@ export function turnItemNeedsDetailFetch(item: OrchestrationV2TurnItem): boolean
       return item.outputOmitted === true;
     case "dynamic_tool":
       return item.outputOmitted === true || isSummarizedValue(item.input);
+    case "compaction":
+      return item.summaryOmitted === true;
     case "notification":
       return (
         item.detailTruncated === true ||

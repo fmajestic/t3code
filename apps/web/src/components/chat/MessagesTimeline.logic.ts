@@ -51,6 +51,10 @@ import {
   workEntryIsFoldableTrailingActivity,
 } from "@t3tools/client-runtime/work-log/presentation";
 import {
+  turnItemDetailRevision,
+  turnItemNeedsDetailFetch,
+} from "@t3tools/client-runtime/work-log/item-detail";
+import {
   deriveRevertTurnCountByUserMessageId,
   isStreamingMessageTextUpdate,
   isStreamingTurnItemTextUpdate,
@@ -673,6 +677,8 @@ type MessagesTimelineRowContent =
       failed?: true;
       /** The provider's reason, when a failed compaction gave one. */
       failure?: string;
+      /** The item whose summary this finished compaction shows when opened. */
+      summaryItem?: { threadId: ThreadId; itemId: TurnItemId; revision: string };
       runningSince: string | null;
       runningTokenCount: number | null;
     }
@@ -2277,6 +2283,7 @@ export function deriveMessagesTimelineRows(
         compaction.status !== "cancelled" &&
         compaction.status !== "interrupted" &&
         !isOrchestrationV2WorkActive(compaction.status);
+      const summaryItem = timelineEntry.entry.projectedItem;
       // An idle compaction keeps its reason as the label instead of the running count.
       const running =
         active && reason === undefined && timelineEntry.entry.toolLifecycleStatus === "inProgress";
@@ -2288,6 +2295,15 @@ export function deriveMessagesTimelineRows(
         ...(compacted ? { compacted: true } : {}),
         ...(failed ? { failed: true } : {}),
         ...(failure ? { failure } : {}),
+        ...(compacted && summaryItem && compaction && turnItemNeedsDetailFetch(compaction)
+          ? {
+              summaryItem: {
+                threadId: summaryItem.sourceThreadId,
+                itemId: summaryItem.sourceItemId,
+                revision: turnItemDetailRevision(compaction),
+              },
+            }
+          : {}),
         createdAt: timelineEntry.createdAt,
         label:
           active && reason ? resolve(IDLE_COMPACTING_LABELS[reason]) : timelineEntry.entry.label,
@@ -3147,7 +3163,9 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.active === bc.active &&
         a.title === bc.title &&
         a.failed === bc.failed &&
-        a.failure === bc.failure
+        a.failure === bc.failure &&
+        a.summaryItem?.itemId === bc.summaryItem?.itemId &&
+        a.summaryItem?.revision === bc.summaryItem?.revision
       );
     }
 
