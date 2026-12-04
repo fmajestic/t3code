@@ -1,4 +1,4 @@
-import type { ServerSettings, SourceControlProviderKind } from "@t3tools/contracts";
+import { type ServerSettings, SourceControlProviderKind } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 
 import * as ServerSettingsService from "../serverSettings.ts";
@@ -6,14 +6,21 @@ import { sourceControlDefinitions } from "./sourceControlDefinitions.ts";
 
 type TrustedHosts = ServerSettings["trustedSourceControlHosts"];
 
+/** Public hosts of forges whose definition has no `publicHost`, because it names no repository. */
+const PUBLIC_LINK_HOSTS: ReadonlyMap<string, SourceControlProviderKind> = new Map([
+  ["dev.azure.com", SourceControlProviderKind.make("azure-devops")],
+]);
+
 /**
- * The forge whose sign-in may read `url`: the one whose public host it is on, or the one
- * `trustedSourceControlHosts` names for its exact host. Message text picks the host, so no other
- * host gets a request carrying the user's sign-in.
+ * The forge whose sign-in may read `url`: the one `trustedSourceControlHosts` names for its exact
+ * host, else the one whose public host it is on. Message text picks the host, so no other host
+ * gets a request carrying the user's sign-in.
  */
 function linkLookupForge(url: URL, trusted: TrustedHosts): SourceControlProviderKind | undefined {
   if (Object.hasOwn(trusted, url.host)) return trusted[url.host];
-  return sourceControlDefinitions.findByPublicHost(url.host)?.kind;
+  return (
+    sourceControlDefinitions.findByPublicHost(url.host)?.kind ?? PUBLIC_LINK_HOSTS.get(url.host)
+  );
 }
 
 /** Tracks `trustedSourceControlHosts` so a lookup can be refused synchronously. */
