@@ -41,13 +41,16 @@ class NotAnswered extends Schema.TaggedError<NotAnswered>()("NotAnswered", {}) {
 const linkSubject = (host: string) => () =>
   Effect.succeed({ title: `${host} subject`, body: null });
 
-/** Only GitHub and GitLab read linked subjects, as in production. */
+/** Only GitHub, GitLab and Azure DevOps work items read linked subjects, as in production. */
 const PROVIDERS = [
   fakeSourceControlProvider("github", { resolveLink: linkSubject("github") }),
   fakeSourceControlProvider("gitlab", { resolveLink: linkSubject("gitlab") }),
   fakeSourceControlProvider("forgejo"),
   fakeSourceControlProvider("bitbucket"),
-  fakeSourceControlProvider("azure-devops"),
+  fakeSourceControlProvider("azure-devops", {
+    resolveLink: ({ url }) =>
+      url.pathname.includes("/_workitems/") ? linkSubject("azure-devops")() : undefined,
+  }),
 ];
 
 /** A host CLI that claims every server it is signed in to, as `glab` does. */
@@ -549,6 +552,7 @@ it.effect("reads links on a self-hosted forge only from hosts Settings trust for
             "git.example.test": kind("gitlab"),
             "code.example.test:8443": kind("github"),
             "forge.example.test": kind("forgejo"),
+            "dev.azure.com": kind("gitlab"),
           },
         }),
         subscribeChanges: PubSub.subscribe(changes).pipe(
@@ -569,6 +573,7 @@ it.effect("reads links on a self-hosted forge only from hosts Settings trust for
     for (const [url, host] of [
       ["https://git.example.test/team/project/-/work_items/1", "gitlab"],
       ["https://code.example.test:8443/team/project/issues/1", "github"],
+      ["https://dev.azure.com/team/project/_workitems/edit/1", "gitlab"],
     ] as const) {
       const lookup = resolve(url);
       assert.ok(lookup, url);
@@ -586,5 +591,8 @@ it.effect("reads links on a self-hosted forge only from hosts Settings trust for
     yield* PubSub.publish(changes, DEFAULT_SERVER_SETTINGS);
     yield* Deferred.await(refreshed);
     assert.strictEqual(resolve("https://git.example.test/team/project/-/issues/1"), undefined);
+    const azure = resolve("https://dev.azure.com/team/project/_workitems/edit/1");
+    assert.ok(azure);
+    assert.deepStrictEqual(yield* azure, { title: "azure-devops subject", body: null });
   }),
 );
