@@ -293,7 +293,7 @@ describe("deriveProviderEntriesByEnvironment", () => {
       [
         "local",
         [
-          provider({ provider: codex, instanceId: "codex" }),
+          provider({ provider: codex, instanceId: "codex", displayName: "Personal" }),
           provider({ provider: codex, instanceId: "codex_work" }),
         ],
         {
@@ -330,7 +330,7 @@ describe("brandProviderInstanceEntries", () => {
     };
     const entries = brandProviderInstanceEntries(
       deriveProviderInstanceEntries([
-        provider({ provider: codex, instanceId: "codex" }),
+        provider({ provider: codex, instanceId: "codex", displayName: "Personal" }),
         provider({ provider: codex, instanceId: "codex_work" }),
       ]),
       settings,

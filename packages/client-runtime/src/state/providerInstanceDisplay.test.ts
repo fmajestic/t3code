@@ -1,4 +1,4 @@
-import { ProviderDriverKind } from "@t3tools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -10,6 +10,8 @@ import {
 
 const codex = ProviderDriverKind.make("codex");
 const acpRegistry = ProviderDriverKind.make("acpRegistry");
+// A second account, so the default-account rule stays out of the sibling-count cases.
+const instanceId = ProviderInstanceId.make("work");
 
 describe("providerInstanceInitials", () => {
   it("treats punctuation and camel-case humps as word breaks but keeps apostrophes between letters", () => {
@@ -61,40 +63,61 @@ describe("providerAccentForegroundColor", () => {
 
 describe("shouldShowInstanceBadge", () => {
   it("hides badges for distinct ACP agents sharing the registry driver", () => {
-    const mistral = { driverKind: acpRegistry, acpRegistryAgentId: "mistral-vibe", enabled: true };
-    const devin = { driverKind: acpRegistry, acpRegistryAgentId: "devin", enabled: true };
+    const mistral = {
+      instanceId,
+      driverKind: acpRegistry,
+      acpRegistryAgentId: "mistral-vibe",
+      enabled: true,
+    };
+    const devin = {
+      instanceId,
+      driverKind: acpRegistry,
+      acpRegistryAgentId: "devin",
+      enabled: true,
+    };
     expect(shouldShowInstanceBadge(mistral, [mistral, devin])).toBe(false);
     expect(shouldShowInstanceBadge(devin, [mistral, devin])).toBe(false);
   });
 
   it("distinguishes registry instances whose agent identity is unavailable", () => {
-    const entry = { driverKind: acpRegistry, enabled: true };
+    const entry = { instanceId, driverKind: acpRegistry, enabled: true };
     expect(shouldShowInstanceBadge(entry, [entry, { ...entry }])).toBe(true);
   });
 
   it("shows the badge when the entry has an accent color", () => {
-    const entry = { driverKind: codex, accentColor: "#ff8800", enabled: true };
+    const entry = { instanceId, driverKind: codex, accentColor: "#ff8800", enabled: true };
     expect(shouldShowInstanceBadge(entry, [entry])).toBe(true);
   });
 
   it("ignores a non-hex accent color", () => {
-    const entry = { driverKind: codex, accentColor: "blue", enabled: true };
+    const entry = { instanceId, driverKind: codex, accentColor: "blue", enabled: true };
     expect(shouldShowInstanceBadge(entry, [entry])).toBe(false);
   });
 
   it("shows the badge when two entries share a driver, even without an accent", () => {
-    const first = { driverKind: codex, accentColor: undefined, enabled: true };
-    const second = { driverKind: codex, accentColor: undefined, enabled: true };
+    const first = { instanceId, driverKind: codex, accentColor: undefined, enabled: true };
+    const second = { instanceId, driverKind: codex, accentColor: undefined, enabled: true };
     expect(shouldShowInstanceBadge(first, [first, second])).toBe(true);
   });
 
   it("ignores disabled siblings for enabled instances while distinguishing historical owners", () => {
-    const enabled = { driverKind: codex, enabled: true };
-    const disabled = { driverKind: codex, enabled: false };
+    const enabled = { instanceId, driverKind: codex, enabled: true };
+    const disabled = { instanceId, driverKind: codex, enabled: false };
 
     expect(shouldShowInstanceBadge(enabled, [enabled, disabled])).toBe(false);
     expect(shouldShowInstanceBadge(disabled, [enabled, disabled])).toBe(true);
     expect(shouldShowInstanceBadge(disabled, [disabled, { ...disabled }])).toBe(true);
     expect(shouldShowInstanceBadge(disabled, [disabled])).toBe(false);
+  });
+
+  it("leaves an account named only after its provider bare beside a second account", () => {
+    const base = { instanceId: ProviderInstanceId.make("codex"), driverKind: codex, enabled: true };
+    const second = { instanceId, driverKind: codex, enabled: true };
+
+    expect(shouldShowInstanceBadge(base, [base, second])).toBe(false);
+    expect(shouldShowInstanceBadge({ ...base, displayName: "Codex" }, [base, second])).toBe(false);
+    expect(shouldShowInstanceBadge(second, [base, second])).toBe(true);
+    expect(shouldShowInstanceBadge({ ...base, displayName: "Home" }, [base, second])).toBe(true);
+    expect(shouldShowInstanceBadge({ ...base, accentColor: "#ff8800" }, [base, second])).toBe(true);
   });
 });

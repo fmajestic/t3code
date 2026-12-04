@@ -120,10 +120,10 @@ describe("resolveThreadProviderInstance", () => {
 describe("createThreadRowProviderInstanceResolver", () => {
   it("updates thread badges through the environment projection when a sibling is disabled and re-enabled", () => {
     const environmentId = EnvironmentId.make("environment-a");
-    const personal = makeThread(environmentId, "codex");
+    const personal = makeThread(environmentId, "codex_personal");
     const work = makeThread(environmentId, "codex_work");
     const config = makeConfig([
-      { instanceId: "codex", driver: "codex" },
+      { instanceId: "codex_personal", driver: "codex" },
       { instanceId: "codex_work", driver: "codex" },
     ]);
     const configs = Atom.make<ReadonlyMap<EnvironmentId, ServerConfig>>(
