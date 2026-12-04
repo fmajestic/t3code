@@ -15,6 +15,8 @@ import type {
 export interface SourceControlLinkSubject {
   readonly title: string;
   readonly body: string | null;
+  /** The one comment the link's fragment names. */
+  readonly comment?: string;
 }
 
 /** Return undefined synchronously for unsupported URLs, without starting a lookup. */

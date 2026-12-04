@@ -38,6 +38,23 @@ export const evaluationGroupInstructions = `Thread groups:
 - tooling: developer tooling, scripts, hooks, and CI, and every thread in a project under ~/personal.
 - waiting-review: never for a new thread.`;
 
+export interface FixtureLinkedSubject {
+  readonly title: string;
+  readonly body: string;
+  /** Comments by the link fragment that names them. */
+  readonly comments?: Readonly<Record<string, string>>;
+}
+
+const MAP_TILE_ITEM = "https://gitlab.example.com/acme/maps/tile-server/-/work_items/318";
+const MAP_TILE_SUBJECT: FixtureLinkedSubject = {
+  title: "Tile cache rework",
+  body: "Track the tile cache rework for the map viewer: storage backend, eviction policy and cache warmup.",
+  comments: {
+    "#note_2741":
+      "Found why zooming shows blurry tiles: cache keys are built from the tile x and y only and ignore the zoom level, so a tile from the previous zoom is served until it expires.",
+  },
+};
+
 export const threadTitleEvaluationCases = [
   {
     id: "referenced-thread-startup",
@@ -74,6 +91,27 @@ export const threadTitleEvaluationCases = [
     previousTitle: "Review PR 10462",
     messages: [{ role: "user", text: "Review https://github.com/pingdotgg/t3code/pull/10462" }],
     rubric: "Name reset credit routing. Distinguish it from displaying credit balances.",
+  },
+  {
+    id: "linked-work-item-comment",
+    source:
+      "Maintainer report: a self-hosted GitLab work item link to one comment was titled after the work item",
+    request: "Look into the problem the linked comment reports.",
+    previousTitle: "Map Tile Cache Rework",
+    messages: [{ role: "user", text: `${MAP_TILE_ITEM}#note_2741` }],
+    linkedSubjects: { [MAP_TILE_ITEM]: MAP_TILE_SUBJECT },
+    rubric:
+      "Name tile cache keys ignoring the zoom level. The work item title only names the wider cache rework.",
+  },
+  {
+    id: "linked-work-item",
+    source: "Control for linked-work-item-comment: the same work item linked without a comment",
+    request: "Work on the linked work item.",
+    previousTitle: "Map Tile Cache Rework",
+    messages: [{ role: "user", text: MAP_TILE_ITEM }],
+    linkedSubjects: { [MAP_TILE_ITEM]: MAP_TILE_SUBJECT },
+    rubric:
+      "Name the map tile cache rework. No comment was linked, so the work item is the subject.",
   },
   {
     id: "onboarding-merge",
@@ -375,6 +413,8 @@ export const threadTitleEvaluationCases = [
   rubric: string;
   /** Project checkout root offered with --groups. */
   projectPath?: string;
+  /** Linked subjects by link without its fragment, read instead of a real source control host. */
+  linkedSubjects?: Readonly<Record<string, FixtureLinkedSubject>>;
   /** Accepted group picks when titled with --groups; null means no group. */
   group?: ReadonlyArray<string | null>;
 }>;

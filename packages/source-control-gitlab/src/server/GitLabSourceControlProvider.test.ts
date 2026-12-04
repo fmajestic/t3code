@@ -263,3 +263,42 @@ it.effect.each([
     assert.deepStrictEqual(requests[0], ["api", "projects/:fullpath"]);
   }),
 );
+
+it.effect("reads the note a link's fragment names, unless GitLab wrote it", () =>
+  Effect.gen(function* () {
+    const endpoints: string[] = [];
+    const provider = yield* makeProvider({
+      execute: (input) => {
+        const endpoint = input.args.at(-1)!;
+        endpoints.push(endpoint);
+        return Effect.succeed({
+          exitCode: ChildProcessSpawner.ExitCode(0),
+          stdout: JSON.stringify(
+            endpoint.includes("/notes/")
+              ? { body: `note ${endpoint.split("/").at(-1)}`, system: endpoint.endsWith("/9") }
+              : { title: "Tile cache", description: null },
+          ),
+          stderr: "",
+          stdoutTruncated: false,
+          stderrTruncated: false,
+        });
+      },
+    });
+    const resolve = (url: string) =>
+      provider.resolveLink!({ cwd: "/unrelated", url: new URL(url) })!;
+    assert.deepStrictEqual(
+      yield* resolve("https://git.example.test/team/project/-/work_items/42#note_7"),
+      { title: "Tile cache", body: null, comment: "note 7" },
+    );
+    assert.deepStrictEqual(
+      yield* resolve("https://git.example.test/team/project/-/merge_requests/42#note_9"),
+      { title: "Tile cache", body: null },
+    );
+    assert.deepStrictEqual(endpoints.toSorted(), [
+      "projects/team%2Fproject/issues/42",
+      "projects/team%2Fproject/issues/42/notes/7",
+      "projects/team%2Fproject/merge_requests/42",
+      "projects/team%2Fproject/merge_requests/42/notes/9",
+    ]);
+  }),
+);

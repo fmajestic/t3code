@@ -1072,3 +1072,34 @@ it.effect.each([{ host: "github.com", resolved: "", envRepository: "", expected:
     );
   },
 );
+
+it.effect("reads the issue comment a link's fragment names", () =>
+  Effect.gen(function* () {
+    const paths: string[] = [];
+    const provider = yield* makeProvider({
+      rest: (input) => {
+        paths.push(input.path);
+        return Effect.succeed(
+          restResponse(
+            input.path.includes("/comments/")
+              ? { body: "The reset skips team credits", id: 7 }
+              : { title: "Reset credits", body: null, id: 1 },
+          ),
+        );
+      },
+    });
+    const lookup = provider.resolveLink!({
+      cwd: "/unrelated",
+      url: new URL("https://github.com/owner/repo/pull/42#issuecomment-7"),
+    })!;
+    assert.deepStrictEqual(yield* lookup, {
+      title: "Reset credits",
+      body: null,
+      comment: "The reset skips team credits",
+    });
+    assert.deepStrictEqual(paths.toSorted(), [
+      "repos/owner/repo/issues/42",
+      "repos/owner/repo/issues/comments/7",
+    ]);
+  }),
+);

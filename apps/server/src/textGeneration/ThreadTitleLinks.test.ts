@@ -97,3 +97,42 @@ it.effect("keeps lookup and driver failures out of generation and skips unlinked
     ),
   ),
 );
+
+it.effect("counts each linked comment as its own link and caps the comment", () =>
+  Effect.gen(function* () {
+    const calls: string[] = [];
+    const result = yield* resolveThreadTitleLinks({
+      cwd: "/tmp/project",
+      message:
+        "https://forge.test/change/1#note_5 https://forge.test/change/1?view=full#note_5 https://forge.test/change/1#note_6 https://forge.test/change/1",
+    }).pipe(
+      Effect.provide(
+        layerRegistry({
+          resolveLink: ({ url }) =>
+            Effect.succeed(
+              Effect.sync(() => {
+                calls.push(url.href);
+                return {
+                  title: "Change",
+                  body: null,
+                  ...(url.hash === "#note_5"
+                    ? { comment: `${"c".repeat(1_199)}🚀${"c".repeat(800)}` }
+                    : {}),
+                };
+              }),
+            ),
+        }),
+      ),
+    );
+    expect(calls).toEqual([
+      "https://forge.test/change/1#note_5",
+      "https://forge.test/change/1#note_6",
+    ]);
+    expect(result).toBe(
+      [
+        `${calls[0]}\n${JSON.stringify({ title: "Change", body: "", linkedComment: "c".repeat(1_199) })}`,
+        `${calls[1]}\n${encodeSubject({ title: "Change", body: "" })}`,
+      ].join("\n\n"),
+    );
+  }),
+);

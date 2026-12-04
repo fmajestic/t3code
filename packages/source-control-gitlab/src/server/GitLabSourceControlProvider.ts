@@ -10,6 +10,8 @@ import {
 
 import * as GitLabCli from "./GitLabCli.ts";
 import * as GitLabChangeRequestTemplate from "./gitLabChangeRequestTemplate.ts";
+import { readGitLabLinkComment } from "./gitLabLinkComment.ts";
+import { withLinkComment } from "@t3tools/source-control-core/server/linkComment";
 import * as SourceControlHost from "@t3tools/source-control-core/server/SourceControlHost";
 import * as SourceControlProvider from "@t3tools/source-control-core/server/SourceControlProvider";
 import {
@@ -254,9 +256,11 @@ export const make = Effect.gen(function* () {
       if (!match) return undefined;
       // GitLab's REST API has no work_items endpoint; a project work item reads as an issue.
       const kind = match[2] === "work_items" ? "issues" : match[2];
-      return readLinkSubject(
-        input,
-        `projects/${encodeURIComponent(match[1]!)}/${kind}/${match[3]}`,
+      const endpoint = `projects/${encodeURIComponent(match[1]!)}/${kind}/${match[3]}`;
+      return withLinkComment(
+        { forge: "gitlab", url: input.url },
+        readLinkSubject(input, endpoint),
+        (id) => readGitLabLinkComment(gitlab, input, `${endpoint}/notes/${id}`),
       );
     },
     listChangeRequests: Effect.fn("GitLabSourceControlProvider.listChangeRequests")(
