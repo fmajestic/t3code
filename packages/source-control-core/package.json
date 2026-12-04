@@ -17,7 +17,8 @@
     "./server/SourceControlHost": "./src/server/SourceControlHost.ts",
     "./server/SourceControlProvider": "./src/server/SourceControlProvider.ts",
     "./server/SourceControlRateLimit": "./src/server/SourceControlRateLimit.ts",
-    "./server/linkComment": "./src/server/linkComment.ts"
+    "./server/linkComment": "./src/server/linkComment.ts",
+    "./server/linkIdentity": "./src/server/linkIdentity.ts"
   },
   "scripts": {
     "test": "vp test run --config ../../vite.config.ts --dir ."
