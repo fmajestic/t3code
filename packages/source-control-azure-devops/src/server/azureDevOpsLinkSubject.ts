@@ -1,7 +1,9 @@
 import { SourceControlProviderError, SourceControlProviderKind } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 
+import { withLinkComment } from "@t3tools/source-control-core/server/linkComment";
 import { azureHubWorkItemId } from "@t3tools/source-control-core/server/linkIdentity";
 import { definition } from "../shared/definition.ts";
 import type * as AzureDevOpsCli from "./AzureDevOpsCli.ts";
@@ -15,7 +17,12 @@ const LEGACY_HOST = /^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.visualstudio\.com$
  * credentials by. Null for any other link, including Azure DevOps Server, whose collection
  * path a URL does not reliably show.
  */
-function workItemTarget(url: URL): { readonly organization: string; readonly id: string } | null {
+function workItemTarget(url: URL): {
+  readonly organization: string;
+  readonly id: string;
+  /** The project a comment read needs; only dev.azure.com links name it in a fixed place. */
+  readonly project?: string;
+} | null {
   if (url.protocol !== "https:" || url.port !== "") return null;
   const id = definition.parseIssueUrl?.(url)?.key ?? azureHubWorkItemId(url);
   if (id === undefined) return null;
@@ -24,13 +31,25 @@ function workItemTarget(url: URL): { readonly organization: string; readonly id:
   const organization =
     host === "dev.azure.com" ? url.pathname.split("/")[1]?.toLowerCase() : legacy;
   if (organization === undefined || !ORGANIZATION.test(organization)) return null;
+  const project = legacy === undefined ? projectSegment(url.pathname.split("/")[2]) : undefined;
   return {
     organization:
       legacy === undefined
         ? `https://dev.azure.com/${organization}`
         : `https://${organization}.visualstudio.com`,
     id,
+    ...(project === undefined ? {} : { project }),
   };
+}
+
+function projectSegment(segment: string | undefined): string | undefined {
+  if (segment === undefined) return undefined;
+  try {
+    const project = decodeURIComponent(segment);
+    return project.length > 0 && !/^_|[\p{Cc}/\\]/u.test(project) ? project : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 const ENTITIES: Readonly<Record<string, string>> = {
@@ -74,6 +93,63 @@ const failure = (operation: string, cwd: string, cause: unknown) =>
     cause,
   });
 
+const decodeComment = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(
+    Schema.Struct({
+      text: Schema.optional(Schema.NullOr(Schema.String)),
+      format: Schema.optional(Schema.NullOr(Schema.String)),
+      isDeleted: Schema.optional(Schema.NullOr(Schema.Boolean)),
+    }),
+  ),
+);
+
+const readComment = (
+  azure: AzureDevOpsCli.AzureDevOpsCli["Service"],
+  cwd: string,
+  target: { readonly organization: string; readonly id: string; readonly project: string },
+  commentId: string,
+) =>
+  azure
+    .execute({
+      cwd,
+      args: [
+        "devops",
+        "invoke",
+        "--detect",
+        "false",
+        "--organization",
+        target.organization,
+        "--area",
+        "wit",
+        "--resource",
+        "comments",
+        "--api-version",
+        "7.1-preview",
+        "--route-parameters",
+        `project=${target.project}`,
+        `workItemId=${target.id}`,
+        `commentId=${commentId}`,
+        "--query-parameters",
+        "api-version=7.1-preview.4",
+        "--only-show-errors",
+        "--output",
+        "json",
+      ],
+      timeoutMs: 3_000,
+      maxOutputBytes: 1_000_000,
+    })
+    .pipe(
+      Effect.flatMap((result) => decodeComment(result.stdout)),
+      Effect.map((comment) => {
+        if (comment.isDeleted === true) return null;
+        const text =
+          comment.format?.toLowerCase() === "html"
+            ? workItemHtmlText(comment.text ?? "")
+            : (comment.text ?? "").trim();
+        return text.length > 0 ? text : null;
+      }),
+    );
+
 /** A work item link's title and text, or undefined for any other Azure DevOps link. */
 export function resolveAzureDevOpsLink(
   azure: AzureDevOpsCli.AzureDevOpsCli["Service"],
@@ -81,7 +157,7 @@ export function resolveAzureDevOpsLink(
 ) {
   const target = workItemTarget(input.url);
   if (target === null) return undefined;
-  return azure
+  const item = azure
     .execute({
       cwd: input.cwd,
       args: [
@@ -119,4 +195,10 @@ export function resolveAzureDevOpsLink(
             );
       }),
     );
+  const { project } = target;
+  return withLinkComment({ forge: "azure-devops", url: input.url }, item, (commentId) =>
+    project === undefined
+      ? Effect.succeed(null)
+      : readComment(azure, input.cwd, { ...target, project }, commentId),
+  );
 }

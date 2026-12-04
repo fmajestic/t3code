@@ -220,3 +220,69 @@ it.effect("reads a work item link's title and text through its organization alon
     }
   }),
 );
+
+it.effect("reads the comment a work item link's fragment names, as plain text", () =>
+  Effect.gen(function* () {
+    const reads: Array<ReadonlyArray<string>> = [];
+    const comments: Record<string, unknown> = {
+      "commentId=913": { text: "Frost dates come from the wrong region.", format: "markdown" },
+      "commentId=914": { text: "<p>Seed &amp; bulb dates</p>", format: "html" },
+      "commentId=915": { text: "gone", format: "markdown", isDeleted: true },
+      "commentId=916": { text: "  ", format: "markdown" },
+    };
+    const provider = yield* AzureDevOpsSourceControlProvider.make.pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          Layer.mock(AzureDevOpsCli.AzureDevOpsCli)({
+            execute: (input) => {
+              reads.push(input.args);
+              const comment = input.args.find((arg) => arg.startsWith("commentId="));
+              return Effect.succeed(
+                processOutput(
+                  JSON.stringify(
+                    comment === undefined
+                      ? {
+                          id: 41,
+                          url: "https://dev.azure.com/acme/_apis/wit/workItems/41",
+                          fields: {
+                            "System.Title": "Frost calendar",
+                            "System.TeamProject": "Garden Planner",
+                            "System.CreatedDate": "2026-02-01T00:00:00Z",
+                          },
+                        }
+                      : comments[comment],
+                  ),
+                ),
+              );
+            },
+          }),
+          TestSourceControlHost.layer(),
+        ),
+      ),
+    );
+    const read = (url: string) => provider.resolveLink!({ cwd: "/unrelated", url: new URL(url) })!;
+    const board = "https://dev.azure.com/acme/Garden%20Planner/_boards/board/t/Team?workitem=41";
+    assert.deepStrictEqual(yield* read(`${board}#913`), {
+      title: "Frost calendar",
+      body: null,
+      comment: "Frost dates come from the wrong region.",
+    });
+    assert.deepStrictEqual(
+      reads
+        .find((args) => args.includes("invoke"))
+        ?.filter((arg) => /^(?:project|workItemId|commentId)=/u.test(arg)),
+      ["project=Garden Planner", "workItemId=41", "commentId=913"],
+    );
+    const edit = "https://dev.azure.com/acme/Garden%20Planner/_workitems/edit/41";
+    assert.strictEqual((yield* read(`${edit}#914`)).comment, "Seed & bulb dates");
+    for (const id of ["915", "916"]) {
+      assert.notProperty(yield* read(`${edit}#${id}`), "comment", id);
+    }
+    reads.length = 0;
+    yield* read("https://acme.visualstudio.com/Garden/_workitems/edit/41#913");
+    assert.isFalse(
+      reads.some((args) => args.includes("invoke")),
+      "a legacy link names no project in a fixed place",
+    );
+  }),
+);
