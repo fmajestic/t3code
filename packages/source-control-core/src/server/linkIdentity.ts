@@ -24,6 +24,6 @@ export function lookupLinkUrl(url: URL): URL {
   const lookup = new URL(url);
   const workItem = azureHubWorkItemId(url);
   lookup.search = workItem === undefined ? "" : `?workitem=${workItem}`;
-  if (!isLinkCommentFragment(url.hash)) lookup.hash = "";
+  if (!isLinkCommentFragment(url)) lookup.hash = "";
   return lookup;
 }

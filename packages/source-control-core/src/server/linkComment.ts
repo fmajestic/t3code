@@ -4,13 +4,20 @@ import type { SourceControlLinkSubject } from "./SourceControlProvider.ts";
 
 // Here rather than with each forge: thread titles count links before any forge is asked.
 const COMMENT_FRAGMENT = {
+  "azure-devops": /^#([1-9]\d*)$/u,
   github: /^#issuecomment-([1-9]\d*)$/u,
   gitlab: /^#note_([1-9]\d*)$/u,
 };
 
-/** Whether a link's fragment names one comment on the linked issue or change request. */
-export const isLinkCommentFragment = (hash: string) =>
-  Object.values(COMMENT_FRAGMENT).some((fragment) => fragment.test(hash));
+/**
+ * Whether a link's fragment names one comment on the linked item. Bare digits name one only on
+ * dev.azure.com, so other forges' numbered anchors still count as the item's link.
+ */
+export const isLinkCommentFragment = (url: URL) =>
+  (url.host === "dev.azure.com"
+    ? [COMMENT_FRAGMENT["azure-devops"]]
+    : [COMMENT_FRAGMENT.github, COMMENT_FRAGMENT.gitlab]
+  ).some((fragment) => fragment.test(url.hash));
 
 /**
  * Reads the comment `url`'s fragment names next to its subject. A comment that fails or is slow
