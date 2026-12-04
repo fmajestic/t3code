@@ -451,15 +451,18 @@ function computeModelOptions(
     const accentColor = normalizeProviderAccentColor(
       snapshot?.accentColor ?? instance?.accentColor,
     );
+    const displayName = resolveProviderInstanceDisplayName({
+      instanceId,
+      driver,
+      displayName: snapshot?.displayName ?? instance?.displayName,
+    });
     return {
-      displayName: resolveProviderInstanceDisplayName({
-        instanceId,
-        driver,
-        displayName: snapshot?.displayName ?? instance?.displayName,
-      }),
+      displayName,
       ...(accentColor ? { accentColor } : {}),
       showBadge: shouldShowInstanceBadge(
         {
+          instanceId,
+          displayName,
           driverKind: driver,
           accentColor,
           acpRegistryAgentId: registryAgentId(instanceId),

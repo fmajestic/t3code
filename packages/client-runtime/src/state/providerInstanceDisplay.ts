@@ -2,6 +2,7 @@ import {
   defaultInstanceIdForDriver,
   PROVIDER_DISPLAY_NAMES,
   type ProviderDriverKind,
+  type ProviderInstanceId,
   type ServerProvider,
 } from "@t3tools/contracts";
 import { graphemeCutIndex } from "@t3tools/shared/String";
@@ -14,11 +15,14 @@ function humanizeSlug(slug: string): string {
     .replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
+const providerKindLabel = (driver: ProviderDriverKind) =>
+  PROVIDER_DISPLAY_NAMES[driver] ?? humanizeSlug(driver);
+
 export function resolveProviderInstanceDisplayName(
   snapshot: Pick<ServerProvider, "instanceId" | "driver" | "displayName">,
 ): string {
   const trimmedSnapshotName = snapshot.displayName?.trim();
-  const kindLabel = PROVIDER_DISPLAY_NAMES[snapshot.driver] ?? humanizeSlug(snapshot.driver);
+  const kindLabel = providerKindLabel(snapshot.driver);
   if (trimmedSnapshotName && trimmedSnapshotName !== kindLabel) return trimmedSnapshotName;
   if (snapshot.instanceId !== defaultInstanceIdForDriver(snapshot.driver)) {
     const humanized = humanizeSlug(snapshot.instanceId);
@@ -80,6 +84,8 @@ export function providerAccentForegroundColor(accentColor: string) {
 
 export function shouldShowInstanceBadge(
   entry: {
+    readonly instanceId: ProviderInstanceId;
+    readonly displayName?: string | undefined;
     readonly driverKind: ProviderDriverKind;
     readonly accentColor?: string | undefined;
     readonly acpRegistryAgentId?: string | undefined;
@@ -92,6 +98,13 @@ export function shouldShowInstanceBadge(
   }>,
 ): boolean {
   if (normalizeProviderAccentColor(entry.accentColor)) return true;
+  // Initials that only repeat the provider's own name say nothing the logo does not.
+  if (
+    resolveProviderInstanceDisplayName({ ...entry, driver: entry.driverKind }) ===
+    providerKindLabel(entry.driverKind)
+  ) {
+    return false;
+  }
   let sharedProviderCount = 0;
   for (const candidate of entries) {
     if (candidate.driverKind !== entry.driverKind) continue;
