@@ -197,16 +197,22 @@ it.effect("reads a work item link's title and text through its organization alon
       body: "Plan tomatoes & beans:\n\n- Open February\n- Pick the 29th\nNothing's there &#55357;&#0;.",
     });
     yield* resolve("https://acme.visualstudio.com/DefaultCollection/Garden/_workitems/edit/41")!;
+    yield* resolve("https://dev.azure.com/acme/Garden%20Planner/_boards/board/t/Team?workitem=42")!;
+    yield* resolve("https://dev.azure.com/acme/Garden/_workitems/edit/41?workitem=42")!;
     assert.deepStrictEqual(
       calls.map((args) => args.slice(args.indexOf("--organization") + 1, args.indexOf("--id") + 2)),
       [
         ["https://dev.azure.com/acme", "--id", "41"],
         ["https://acme.visualstudio.com", "--id", "41"],
+        ["https://dev.azure.com/acme", "--id", "42"],
+        ["https://dev.azure.com/acme", "--id", "41"],
       ],
     );
     for (const url of [
       "https://dev.azure.com/acme/Garden/_git/planner/pullrequest/3",
-      "https://dev.azure.com/acme/Garden/_boards/board?workitem=41",
+      "https://dev.azure.com/acme/Garden/_boards/board",
+      "https://dev.azure.com/acme/_boards/board?workitem=41",
+      "https://acme.visualstudio.com/Garden/_boards/board?workitem=41",
       "https://tfs.acme.test/DefaultCollection/Garden/_workitems/edit/41",
       "https://dev.azure.com/@acme/Garden/_workitems/edit/41",
     ]) {

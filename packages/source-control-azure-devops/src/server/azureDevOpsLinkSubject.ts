@@ -2,6 +2,7 @@ import { SourceControlProviderError, SourceControlProviderKind } from "@t3tools/
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 
+import { azureHubWorkItemId } from "@t3tools/source-control-core/server/linkIdentity";
 import { definition } from "../shared/definition.ts";
 import type * as AzureDevOpsCli from "./AzureDevOpsCli.ts";
 import { decodeWorkItemJson } from "./azureDevOpsIssueJson.ts";
@@ -15,17 +16,20 @@ const LEGACY_HOST = /^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.visualstudio\.com$
  * path a URL does not reliably show.
  */
 function workItemTarget(url: URL): { readonly organization: string; readonly id: string } | null {
-  const link = definition.parseIssueUrl?.(url);
-  if (!link || url.protocol !== "https:" || url.port !== "") return null;
-  const legacy = LEGACY_HOST.exec(link.host)?.[1];
-  const organization = link.host === "dev.azure.com" ? link.scope.split("/")[0] : legacy;
+  if (url.protocol !== "https:" || url.port !== "") return null;
+  const id = definition.parseIssueUrl?.(url)?.key ?? azureHubWorkItemId(url);
+  if (id === undefined) return null;
+  const host = url.hostname.toLowerCase();
+  const legacy = LEGACY_HOST.exec(host)?.[1];
+  const organization =
+    host === "dev.azure.com" ? url.pathname.split("/")[1]?.toLowerCase() : legacy;
   if (organization === undefined || !ORGANIZATION.test(organization)) return null;
   return {
     organization:
       legacy === undefined
         ? `https://dev.azure.com/${organization}`
         : `https://${organization}.visualstudio.com`,
-    id: link.key,
+    id,
   };
 }
 
