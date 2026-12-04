@@ -249,13 +249,16 @@ export const make = Effect.gen(function* () {
     resolveLink: (input) => {
       // Automatic enrichment must not send ambient CLI credentials to a host from message text.
       if (input.url.host !== "gitlab.com") return undefined;
-      const match = /^\/(.+)\/-\/(merge_requests|issues)\/([1-9]\d*)(?:\/.*)?$/.exec(
-        input.url.pathname,
-      );
+      const match =
+        /^\/(?!groups\/)(.+)\/-\/(merge_requests|issues|work_items)\/([1-9]\d*)(?:\/.*)?$/.exec(
+          input.url.pathname,
+        );
       if (!match) return undefined;
+      // GitLab's REST API has no work_items endpoint; a project work item reads as an issue.
+      const kind = match[2] === "work_items" ? "issues" : match[2];
       return readLinkSubject(
         input,
-        `projects/${encodeURIComponent(match[1]!)}/${match[2]}/${match[3]}`,
+        `projects/${encodeURIComponent(match[1]!)}/${kind}/${match[3]}`,
       );
     },
     listChangeRequests: Effect.fn("GitLabSourceControlProvider.listChangeRequests")(
