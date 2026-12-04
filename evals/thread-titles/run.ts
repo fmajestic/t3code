@@ -16,6 +16,7 @@ import * as Schema from "effect/Schema";
 import * as ClaudeTextGeneration from "../../apps/server/src/textGeneration/ClaudeTextGeneration.ts";
 import * as CodexTextGeneration from "../../apps/server/src/textGeneration/CodexTextGeneration.ts";
 import {
+  type FixtureLinkedSubject,
   evaluationGroupInstructions,
   evaluationGroups,
   threadTitleEvaluationCases,
@@ -85,6 +86,22 @@ const offeredGroup = (picked: string | undefined) => {
   );
 };
 const encodeReport = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
+// A case's own subjects stand in for a host the eval cannot reach, such as a self-hosted GitLab.
+const fixtureLinks = (subjects: Readonly<Record<string, FixtureLinkedSubject>>) =>
+  Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
+    resolveLink: ({ url }) => {
+      const subject = subjects[`${url.origin}${url.pathname}`];
+      if (!subject) return Effect.undefined;
+      const comment = subject.comments?.[url.hash];
+      return Effect.succeed(
+        Effect.succeed({
+          title: subject.title,
+          body: subject.body,
+          ...(comment === undefined ? {} : { comment }),
+        }),
+      );
+    },
+  });
 
 await Effect.runPromise(
   Effect.gen(function* () {
@@ -119,7 +136,11 @@ await Effect.runPromise(
           const linkedContext = yield* ThreadTitleLinks.resolveThreadTitleLinks({
             cwd,
             message,
-          });
+          }).pipe(
+            "linkedSubjects" in fixture
+              ? Effect.provide(fixtureLinks(fixture.linkedSubjects))
+              : (lookup) => lookup,
+          );
           const linkedContextDigest = NodeCrypto.createHash("sha256")
             .update(linkedContext ?? "")
             .digest("hex");
