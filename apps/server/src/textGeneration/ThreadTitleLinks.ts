@@ -1,4 +1,4 @@
-import { isLinkCommentFragment } from "@t3tools/source-control-core/server/linkComment";
+import { lookupLinkUrl } from "@t3tools/source-control-core/server/linkIdentity";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
@@ -22,9 +22,7 @@ export const resolveThreadTitleLinks = Effect.fn("resolveThreadTitleLinks")(func
   for (const match of input.message.matchAll(/https:\/\/[^\s<>"')\]`]+/gi)) {
     const candidate = match[0].replace(/[.,:;!?*]+$/, "");
     if (!URL.canParse(candidate)) continue;
-    const url = new URL(candidate);
-    if (!isLinkCommentFragment(url.hash)) url.hash = "";
-    url.search = "";
+    const url = lookupLinkUrl(new URL(candidate));
     if (links.has(url.href)) continue;
     const lookup = providers.resolveLink({ cwd: input.cwd, url });
     if (!lookup) continue;
