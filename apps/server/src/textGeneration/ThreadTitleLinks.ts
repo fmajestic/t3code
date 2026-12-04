@@ -1,9 +1,16 @@
+import { isLinkCommentFragment } from "@t3tools/source-control-core/server/linkComment";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
 
 const encodeSubject = Schema.encodeEffect(
-  Schema.fromJsonString(Schema.Struct({ title: Schema.String, body: Schema.String })),
+  Schema.fromJsonString(
+    Schema.Struct({
+      title: Schema.String,
+      body: Schema.String,
+      linkedComment: Schema.optionalKey(Schema.String),
+    }),
+  ),
 );
 
 export const resolveThreadTitleLinks = Effect.fn("resolveThreadTitleLinks")(function* (input: {
@@ -16,7 +23,7 @@ export const resolveThreadTitleLinks = Effect.fn("resolveThreadTitleLinks")(func
     const candidate = match[0].replace(/[.,:;!?*]+$/, "");
     if (!URL.canParse(candidate)) continue;
     const url = new URL(candidate);
-    url.hash = "";
+    if (!isLinkCommentFragment(url.hash)) url.hash = "";
     url.search = "";
     if (links.has(url.href)) continue;
     const lookup = providers.resolveLink({ cwd: input.cwd, url });
@@ -32,6 +39,9 @@ export const resolveThreadTitleLinks = Effect.fn("resolveThreadTitleLinks")(func
           encodeSubject({
             title: subject.title.slice(0, 300).replace(/\p{Surrogate}$/u, ""),
             body: subject.body?.slice(0, 1_200).replace(/\p{Surrogate}$/u, "") ?? "",
+            ...(subject.comment === undefined
+              ? {}
+              : { linkedComment: subject.comment.slice(0, 1_200).replace(/\p{Surrogate}$/u, "") }),
           }),
         ),
         Effect.map((summary) => `${url}\n${summary}`),
