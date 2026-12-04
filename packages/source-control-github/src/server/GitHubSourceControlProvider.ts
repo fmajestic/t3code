@@ -38,6 +38,8 @@ import * as GitHubAppSignIn from "./GitHubAppSignIn.ts";
 import * as GitHubRest from "./GitHubRest.ts";
 import * as GitHubRequestPolicy from "./GitHubRequestPolicy.ts";
 import * as GitHubChangeRequestTemplate from "./gitHubChangeRequestTemplate.ts";
+import { readGitHubLinkComment } from "./gitHubLinkComment.ts";
+import { withLinkComment } from "@t3tools/source-control-core/server/linkComment";
 import * as GitHubGraphQlClient from "./gitHubGraphQlClient.ts";
 import {
   normalizeGitHubPullRequestRecord,
@@ -1210,10 +1212,15 @@ export const make = Effect.gen(function* () {
         input.url.pathname,
       );
       if (!match) return undefined;
-      return readLinkSubject(
-        input,
-        `${match[1]}/${match[2]}`,
-        `repos/${match[1]}/${match[2]}/issues/${match[3]}`,
+      const repository = `${match[1]}/${match[2]}`;
+      return withLinkComment(
+        { forge: "github", url: input.url },
+        readLinkSubject(input, repository, `repos/${repository}/issues/${match[3]}`),
+        (id) =>
+          api.withRepositoryAccount(
+            { host: input.url.host, repository },
+            readGitHubLinkComment(api, input, `repos/${repository}/issues/comments/${id}`),
+          ),
       );
     },
     listChangeRequests: Effect.fn("GitHubSourceControlProvider.listChangeRequests")(
