@@ -162,7 +162,6 @@ it.effect.each(["work_items", "merge_requests", "issues"])(
         "https://gitlab.com/owner/repo",
         "https://gitlab.com/groups/team/-/work_items/1",
         "https://gitlab.com/groups/team/-/epics/1",
-        "https://gitlab.attacker.test/team/project/-/issues/1",
       ]) {
         assert.strictEqual(
           provider.resolveLink?.({ cwd: "/unrelated", url: new URL(url) }),

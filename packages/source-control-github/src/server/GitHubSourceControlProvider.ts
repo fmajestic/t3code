@@ -1171,8 +1171,6 @@ export const make = Effect.gen(function* () {
         );
     }),
     resolveLink: (input) => {
-      // Automatic enrichment must not send ambient CLI credentials to a host from message text.
-      if (input.url.host !== "github.com") return undefined;
       const match = /^\/([\w.-]+)\/([\w.-]+)\/(?:pull|issues)\/([1-9]\d*)(?:\/.*)?$/.exec(
         input.url.pathname,
       );

@@ -372,6 +372,7 @@ it.effect("asks again once Settings change", () =>
     const registry = yield* makeRegistry({
       remotes: [],
       settings: {
+        getSettings: Effect.succeed(DEFAULT_SERVER_SETTINGS),
         subscribeChanges: PubSub.subscribe(changes).pipe(
           Effect.map((subscription) =>
             Stream.fromSubscription(subscription).pipe(
@@ -467,4 +468,60 @@ it.effect("answers discovery without waiting on a hosting API that stalls", () =
     assert.strictEqual(bitbucket?.auth.status, "unknown");
     assert.strictEqual(items.find((item) => item.kind === "gitlab")?.status, "available");
   }).pipe(Effect.provideService(SpawnExecutableResolution, onPath)),
+);
+
+it.effect("reads links on a self-hosted forge only from hosts Settings trust for that forge", () =>
+  Effect.gen(function* () {
+    const changes = yield* PubSub.unbounded<typeof DEFAULT_SERVER_SETTINGS>();
+    const refreshed = yield* Deferred.make<void>();
+    const registry = yield* makeRegistry({
+      remotes: [],
+      settings: {
+        getSettings: Effect.succeed({
+          ...DEFAULT_SERVER_SETTINGS,
+          trustedSourceControlHosts: {
+            "git.example.test": kind("gitlab"),
+            "code.example.test:8443": kind("github"),
+            "forge.example.test": kind("forgejo"),
+          },
+        }),
+        subscribeChanges: PubSub.subscribe(changes).pipe(
+          Effect.map((subscription) =>
+            Stream.fromSubscription(subscription).pipe(
+              Stream.flatMap((settings) =>
+                Stream.concat(
+                  Stream.make(settings),
+                  Stream.fromEffectDrain(Deferred.succeed(refreshed, undefined)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      },
+    });
+    const resolve = (url: string) => registry.resolveLink({ cwd: "/unrelated", url: new URL(url) });
+    for (const [url, host] of [
+      ["https://git.example.test/team/project/-/work_items/1", "gitlab"],
+      ["https://code.example.test:8443/team/project/issues/1", "github"],
+    ] as const) {
+      const lookup = yield* resolve(url);
+      assert.ok(lookup, url);
+      assert.deepStrictEqual(yield* lookup, { title: `${host} subject`, body: null });
+    }
+    for (const url of [
+      "https://code.example.test/team/project/issues/1",
+      "https://sub.git.example.test/team/project/-/issues/1",
+      "https://gitlab.example.test/team/project/-/issues/1",
+      "https://forge.example.test/team/project/issues/1",
+    ]) {
+      assert.strictEqual(yield* resolve(url), undefined, url);
+    }
+
+    yield* PubSub.publish(changes, DEFAULT_SERVER_SETTINGS);
+    yield* Deferred.await(refreshed);
+    assert.strictEqual(
+      yield* resolve("https://git.example.test/team/project/-/issues/1"),
+      undefined,
+    );
+  }),
 );
