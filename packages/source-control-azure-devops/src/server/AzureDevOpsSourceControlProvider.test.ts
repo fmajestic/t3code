@@ -156,3 +156,61 @@ it.effect.each([
     ),
   );
 });
+
+it.effect("reads a work item link's title and text through its organization alone", () =>
+  Effect.gen(function* () {
+    const calls: Array<ReadonlyArray<string>> = [];
+    const provider = yield* AzureDevOpsSourceControlProvider.make.pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          Layer.mock(AzureDevOpsCli.AzureDevOpsCli)({
+            execute: (input) => {
+              calls.push(input.args);
+              return Effect.succeed(
+                processOutput(
+                  JSON.stringify({
+                    id: 41,
+                    url: "https://dev.azure.com/acme/_apis/wit/workItems/41",
+                    fields: {
+                      "System.Title": "Seed calendar skips the leap day",
+                      "System.WorkItemType": "Bug",
+                      "System.TeamProject": "Garden Planner",
+                      "System.CreatedDate": "2026-02-01T00:00:00Z",
+                      "Microsoft.VSTS.TCM.ReproSteps":
+                        "<div>Plan&nbsp;tomatoes &amp; beans:</div><ul><li>Open February</li><li>Pick the 29th</li></ul>Nothing&#39;s there &#55357;&#0;.<br>",
+                    },
+                  }),
+                ),
+              );
+            },
+          }),
+          TestSourceControlHost.layer(),
+        ),
+      ),
+    );
+    const resolve = (url: string) =>
+      provider.resolveLink?.({ cwd: "/unrelated", url: new URL(url) });
+    const lookup = resolve("https://dev.azure.com/Acme/Garden%20Planner/_workitems/edit/41");
+    assert.ok(lookup);
+    assert.deepStrictEqual(yield* lookup, {
+      title: "Seed calendar skips the leap day",
+      body: "Plan tomatoes & beans:\n\n- Open February\n- Pick the 29th\nNothing's there &#55357;&#0;.",
+    });
+    yield* resolve("https://acme.visualstudio.com/DefaultCollection/Garden/_workitems/edit/41")!;
+    assert.deepStrictEqual(
+      calls.map((args) => args.slice(args.indexOf("--organization") + 1, args.indexOf("--id") + 2)),
+      [
+        ["https://dev.azure.com/acme", "--id", "41"],
+        ["https://acme.visualstudio.com", "--id", "41"],
+      ],
+    );
+    for (const url of [
+      "https://dev.azure.com/acme/Garden/_git/planner/pullrequest/3",
+      "https://dev.azure.com/acme/Garden/_boards/board?workitem=41",
+      "https://tfs.acme.test/DefaultCollection/Garden/_workitems/edit/41",
+      "https://dev.azure.com/@acme/Garden/_workitems/edit/41",
+    ]) {
+      assert.strictEqual(resolve(url), undefined, url);
+    }
+  }),
+);
