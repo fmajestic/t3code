@@ -15,6 +15,10 @@
       "types": "./src/server/diffFileRevisions.ts",
       "import": "./src/server/diffFileRevisions.ts"
     },
+    "./server/linkIdentity": {
+      "types": "./src/server/linkIdentity.ts",
+      "import": "./src/server/linkIdentity.ts"
+    },
     "./server/linkComment": {
       "types": "./src/server/linkComment.ts",
       "import": "./src/server/linkComment.ts"

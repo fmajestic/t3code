@@ -1,4 +1,4 @@
-import { isLinkCommentFragment } from "@t3tools/source-control-core/server/linkComment";
+import { lookupLinkUrl } from "@t3tools/source-control-core/server/linkIdentity";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { scriptPunctuationAfterAscii } from "@t3tools/shared/markdownLinks";
@@ -32,9 +32,7 @@ export const resolveThreadTitleLinks = Effect.fn("resolveThreadTitleLinks")(func
       const cut = hostEnd >= 0 && end > hostEnd + "https://".length;
       const candidate = (cut ? match[0].slice(0, end) : match[0]).replace(/[.,:;!?*]+$/, "");
       if (!URL.canParse(candidate)) continue;
-      const url = new URL(candidate);
-      if (!isLinkCommentFragment(url.hash)) url.hash = "";
-      url.search = "";
+      const url = lookupLinkUrl(new URL(candidate));
       if (seen.has(url.href)) continue;
       seen.add(url.href);
       // Resolving loads the host's driver on first use, which must not hold up or fail the title.
