@@ -125,7 +125,7 @@ it.effect.each([
     }).pipe(Effect.provideService(SpawnExecutableResolution, (command) => `/usr/bin/${command}`)),
 );
 
-it.effect.each(["merge_requests"])(
+it.effect.each(["work_items", "merge_requests", "issues"])(
   "resolves %s subjects on the linked host without using the checkout",
   (kind) =>
     Effect.gen(function* () {
@@ -135,7 +135,7 @@ it.effect.each(["merge_requests"])(
             "api",
             "--hostname",
             "gitlab.com",
-            `projects/group%2Fsubgroup%2Fproject/${kind}/42`,
+            `projects/group%2Fsubgroup%2Fproject/${kind === "work_items" ? "issues" : kind}/42`,
           ]);
           assert.strictEqual(input.maxOutputBytes, 32_000);
           assert.strictEqual(input.timeoutMs, 3_000);
@@ -162,6 +162,8 @@ it.effect.each(["merge_requests"])(
       });
       for (const url of [
         "https://gitlab.com/owner/repo",
+        "https://gitlab.com/groups/team/-/work_items/1",
+        "https://gitlab.com/groups/team/-/epics/1",
         "https://gitlab.attacker.test/team/project/-/issues/1",
       ]) {
         assert.strictEqual(
