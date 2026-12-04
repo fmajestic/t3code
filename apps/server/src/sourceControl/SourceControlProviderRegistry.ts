@@ -15,6 +15,7 @@ import {
 } from "@t3tools/contracts";
 
 import * as BuiltInDrivers from "./builtInDrivers.ts";
+import * as LinkLookupHosts from "./linkLookupHosts.ts";
 import { sourceControlDefinitions } from "./sourceControlDefinitions.ts";
 import * as SourceControlProvider from "@t3tools/source-control-core/server/SourceControlProvider";
 import {
@@ -280,9 +281,12 @@ export const makeWithProviders = Effect.fn("makeSourceControlProviderRegistryWit
       },
     );
     const settingsChanges = yield* serverSettings.subscribeChanges;
-    yield* Stream.runForEach(settingsChanges, () => Cache.invalidateAll(unknownRemoteCache)).pipe(
-      Effect.forkScoped,
-    );
+    const linkLookupHosts = yield* LinkLookupHosts.make();
+    yield* Stream.runForEach(settingsChanges, (settings) =>
+      linkLookupHosts
+        .refresh(settings)
+        .pipe(Effect.andThen(Cache.invalidateAll(unknownRemoteCache))),
+    ).pipe(Effect.forkScoped);
 
     let lastDiscovery: string | undefined;
 
@@ -359,7 +363,7 @@ export const makeWithProviders = Effect.fn("makeSourceControlProviderRegistryWit
         if (input.url.protocol !== "https:" || input.url.username || input.url.password) {
           return undefined;
         }
-        const kind = sourceControlDefinitions.recognizeRemote(input.url.href)?.kind;
+        const kind = linkLookupHosts.forge(input.url);
         return kind ? providers.get(kind)?.resolveLink?.(input) : undefined;
       },
       get,

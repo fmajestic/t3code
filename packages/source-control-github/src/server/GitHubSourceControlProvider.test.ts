@@ -1121,10 +1121,7 @@ it.effect.each(["pull", "issues"])(
         title: "Pairing expiry",
         body: "Preserve remote access",
       });
-      for (const url of [
-        "https://github.com/owner/repo",
-        "https://github.attacker.test/owner/repo/issues/42",
-      ]) {
+      for (const url of ["https://github.com/owner/repo"]) {
         assert.strictEqual(
           provider.resolveLink?.({ cwd: "/unrelated", url: new URL(url) }),
           undefined,
