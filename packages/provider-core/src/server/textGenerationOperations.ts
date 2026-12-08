@@ -118,6 +118,9 @@ export const generatedThreadTitle = (raw: string) => {
     : Effect.succeed(title);
 };
 
+export const generatedGroup = (generated: object): { group?: string } =>
+  "group" in generated && typeof generated.group === "string" ? { group: generated.group } : {};
+
 export function fromRunner(
   name: string,
   runner: Runner,
@@ -211,11 +214,14 @@ export function fromRunner(
         linkedContext: input.linkedContext,
         attachments: input.attachments,
         instructions: input.instructions,
+        groups: input.groups,
+        projectPath: input.projectPath,
       }),
     });
     return {
       title: yield* generatedThreadTitle(generated.title),
       ...(generated.needsRefinement ? { needsRefinement: true } : {}),
+      ...generatedGroup(generated),
     };
   });
 
