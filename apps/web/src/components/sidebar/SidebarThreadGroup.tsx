@@ -35,10 +35,15 @@ import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import {
   animateSidebarLayoutChanges,
-  resolveSidebarFolderDot,
   type SidebarSection,
   type ThreadGroupDestination,
 } from "../Sidebar.logic";
+import {
+  COLLAPSED_GROUP_TONE_CLASS_NAME,
+  SidebarCollapsedGroupBadges,
+  SidebarCollapsedGroupSheen,
+  useCollapsedGroupSignal,
+} from "./SidebarCollapsedGroupSignal";
 import {
   SIDEBAR_GROUP_DRAG_OFFSET,
   SIDEBAR_SORTABLE_DRAG_DISABLED,
@@ -222,7 +227,7 @@ export function SidebarThreadGroup(props: {
   const sharedWake = props.outline.sharedWakeAt
     ? snoozeWakeLabel(props.outline.sharedWakeAt, { now: props.snoozeNow }, m)
     : null;
-  const dot = collapsed ? resolveSidebarFolderDot(members) : null;
+  const hidden = useCollapsedGroupSignal(members, collapsed, props.snoozeNow);
   const pullRequestCount = members.filter(hasVisiblePullRequest).length;
   const pullRequestLabel = `${pullRequestCount}${props.outline.partial ? "+" : ""}`;
   const { listeners, node, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -287,32 +292,23 @@ export function SidebarThreadGroup(props: {
         onClick={props.onToggle}
         className={cn(
           // The count ends where the rows' status icons end. A touch screen shows the menu button beside it.
-          "flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md ps-1.5 pe-2.5 any-pointer-coarse:pe-9 text-left text-sm font-medium outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+          "relative flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md ps-1.5 pe-2.5 any-pointer-coarse:pe-9 text-left text-sm font-medium outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
           active
             ? "text-sidebar-foreground"
             : "text-sidebar-foreground/75 hover:text-sidebar-foreground",
+          hidden.tone && COLLAPSED_GROUP_TONE_CLASS_NAME[hidden.tone],
         )}
       >
         <ChevronDownIcon
           className={cn("size-3 shrink-0 text-icon-muted", collapsed && "-rotate-90")}
         />
-        <span className="min-w-0 flex-1 truncate" dir={textDirection(group.name)}>
+        <span
+          className={cn("min-w-0 flex-1 truncate", hidden.tone && "font-semibold")}
+          dir={textDirection(group.name)}
+        >
           {group.name}
         </span>
-        {dot ? (
-          <span
-            className={cn(
-              "size-1.5 rounded-full",
-              dot === "attention"
-                ? "bg-warning"
-                : dot === "failed"
-                  ? "bg-error"
-                  : dot === "unread"
-                    ? "bg-success"
-                    : "bg-info",
-            )}
-          />
-        ) : null}
+        {hidden.signal ? <SidebarCollapsedGroupBadges signal={hidden.signal} /> : null}
         {sharedWake ? (
           <span className="flex shrink-0 items-center gap-1 text-xs font-normal text-info-foreground">
             <ClockIcon className="size-3" />
@@ -343,6 +339,7 @@ export function SidebarThreadGroup(props: {
           {members.length}
           {props.outline.partial ? "+" : null}
         </span>
+        <SidebarCollapsedGroupSheen sheen={hidden.sheen} onEnd={hidden.clearSheen} />
       </button>
       <Menu
         open={menuOpen}
