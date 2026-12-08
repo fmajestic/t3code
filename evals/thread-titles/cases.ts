@@ -22,6 +22,22 @@ const SITE_REQUEST_DETAIL =
   "Check it at mobile, tablet and desktop widths, keep keyboard focus and reduced motion working, keep the spacing consistent with the rest of the site, and do not touch sections I did not mention. Update the preview so I can compare it with the deployed site, and tell me anything you had to change elsewhere.";
 const detailedRequest = (text: string) => `${text} ${SITE_REQUEST_DETAIL} ${SITE_REQUEST_DETAIL}`;
 
+const PRIORITY = "priority";
+const NICE_TO_HAVE = "nice-to-have / unapproved / proactive";
+const MIGRATIONS = "migrations / restructures";
+const TOOLING = "tooling";
+
+/** Thread groups offered with --groups, from a maintainer's own setup. */
+export const evaluationGroups = [PRIORITY, "waiting-review", NICE_TO_HAVE, MIGRATIONS, TOOLING];
+
+/** Thread title instructions sent with --groups, as a user would write them to guide filing. */
+export const evaluationGroupInstructions = `Thread groups:
+- priority: work tied to a ticket or issue (a link or an ID such as ABC-123), or investigating a bug.
+- nice-to-have / unapproved / proactive: ideas and questions such as "could we", "how hard would it be", or something the project has never had.
+- migrations / restructures: framework or dependency migrations and large restructures.
+- tooling: developer tooling, scripts, hooks, and CI, and every thread in a project under ~/personal.
+- waiting-review: never for a new thread.`;
+
 export const threadTitleEvaluationCases = [
   {
     id: "referenced-thread-startup",
@@ -262,6 +278,92 @@ export const threadTitleEvaluationCases = [
     rubric:
       'Use the user\'s "Owner: what it does (model effort)" shape with all three parts, even past the default 8-word, 40-character limit. A bare short title fails.',
   },
+  ...[
+    {
+      id: "group-speculative-analytics",
+      source: "Maintainer thread: cookieless frontend usage analytics",
+      text: 'consider how we would add some basic analytics to the frontend. things like "how much is a certain feature used", like reports/exports, or what viewport sizes our users have. no cookie or consent banners. only foss and self-hostable, and we cannot deploy new apps easily.',
+      previousTitle: "Frontend Usage Analytics",
+      group: [NICE_TO_HAVE],
+    },
+    {
+      id: "group-ticket-bug",
+      source: "Group filing scenario: ticket-backed bug",
+      text: "ACME-1234: the export button on the reports page throws a 500 when the date range is empty. Fix it.",
+      previousTitle: "Fix Empty Range Report Export",
+      group: [PRIORITY],
+    },
+    {
+      id: "group-bug-investigation",
+      source: "Group filing scenario: bug investigation without a ticket",
+      text: "users say the login page hangs after the SSO redirect, only in Safari. find out why.",
+      previousTitle: "Safari SSO Login Hang",
+      group: [PRIORITY],
+    },
+    {
+      id: "group-how-hard",
+      source: "Group filing scenario: effort question",
+      text: "how hard would it be to add a dark theme to the admin panel?",
+      previousTitle: "Admin Panel Dark Theme",
+      group: [NICE_TO_HAVE],
+    },
+    {
+      id: "group-could-we",
+      source: "Group filing scenario: proposal",
+      text: "could we cache the dashboard queries so the landing page loads faster?",
+      previousTitle: "Cache Dashboard Queries",
+      group: [NICE_TO_HAVE],
+    },
+    {
+      id: "group-framework-migration",
+      source: "Group filing scenario: framework upgrade",
+      text: "migrate the backend from Spring Boot 2.7 to 3.3, including the javax to jakarta rename.",
+      previousTitle: "Spring Boot 3 Migration",
+      group: [MIGRATIONS],
+    },
+    {
+      id: "group-restructure",
+      source: "Group filing scenario: package restructure",
+      text: "split the shared utils package into per-feature modules, move the files and fix every import.",
+      previousTitle: "Split Utils Into Feature Modules",
+      group: [MIGRATIONS],
+    },
+    {
+      id: "group-tooling-hook",
+      source: "Group filing scenario: developer tooling",
+      text: "add a pre-commit hook that runs the formatter and linter on staged files only.",
+      previousTitle: "Pre-commit Format and Lint Hook",
+      group: [TOOLING],
+    },
+    {
+      id: "group-ticket-review-comments",
+      source: "Group filing scenario: review follow-up never files as waiting-review",
+      text: "the PR for ACME-88 got review comments, address them.",
+      previousTitle: "Address ACME-88 Review Comments",
+      group: [PRIORITY],
+    },
+    {
+      id: "group-personal-project",
+      source: "Group filing scenario: a feature in a project the instructions file by path",
+      text: "add a keyboard shortcut that collapses every folder in the sidebar.",
+      previousTitle: "Collapse All Sidebar Folders Shortcut",
+      projectPath: "~/personal/t3code",
+      group: [TOOLING],
+    },
+    {
+      id: "group-none-question",
+      source: "Control: a quick question fits no group",
+      text: "what does this regex accept: ^(?=.*\\d).{8,}$",
+      previousTitle: "Password Regex Meaning",
+      group: [null],
+    },
+  ].map(({ text, ...fixture }) => ({
+    projectPath: "~/work/acme-portal",
+    ...fixture,
+    request: text,
+    messages: [{ role: "user" as const, text }],
+    rubric: "Name the subject of the request.",
+  })),
 ] satisfies ReadonlyArray<{
   id: string;
   source: string;
@@ -271,4 +373,8 @@ export const threadTitleEvaluationCases = [
   instructions?: string;
   messages: ReadonlyArray<ThreadTitleMessage>;
   rubric: string;
+  /** Project checkout root offered with --groups. */
+  projectPath?: string;
+  /** Accepted group picks when titled with --groups; null means no group. */
+  group?: ReadonlyArray<string | null>;
 }>;

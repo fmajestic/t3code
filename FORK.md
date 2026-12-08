@@ -29,6 +29,7 @@ None right now.
 - **Compaction offered, not chosen**: Settings > Providers > Advanced > Compact idle threads has an "Offered when you return" mode. The Compact chip still shows when you return to an idle thread, but starts on Keep, so you click it only when you want to compact.
 - **Settings opens in its search**: opening Settings puts the cursor in its search box, so you can start typing right away. Touch screens and narrow windows still open without focus, so no keyboard pops up.
 - **Reset times name the weekday**: usage limit resets within the coming week read "Thursday at 7:00" instead of a bare date, and later ones put the short weekday before the date.
+- **New threads are filed into a thread group**: with Thread groups on (Settings > Labs), the title model files a new thread into the existing group that clearly fits its first message, in the same call that titles it. Only groups that the thread title instructions name are offered, so explain your groups there, as in `- tooling: scripts, hooks and CI`. The call also names the project's checkout path (home shortened to `~`), so the instructions can file by location such as `~/personal`. A thread that already has a group, such as one an agent launched, keeps it. The thread-titles eval checks it with `--provider claude --initial --groups`. Thread groups are an upstream experiment ([#51000](https://github.com/pingdotgg/t3code/pull/51000)), so this follows whatever upstream does with them.
 
 ## Fork only
 

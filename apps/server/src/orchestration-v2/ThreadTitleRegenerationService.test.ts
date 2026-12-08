@@ -21,6 +21,7 @@ import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import type * as ServerSettings from "../serverSettings.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
@@ -50,6 +51,7 @@ const adapter = {
 function makeHarness(
   options: {
     readonly generateTitle?: TextGeneration.TextGeneration["Service"]["generateThreadTitle"];
+    readonly settings?: Parameters<typeof ServerSettings.layerTest>[0];
   } = {},
 ) {
   const layerDatabase = SqlitePersistence.layerMemory;
@@ -63,6 +65,7 @@ function makeHarness(
       databaseLayer: layerDatabase,
       runEffectWorker: false,
       textGeneration: { generateThreadTitle },
+      ...(options.settings === undefined ? {} : { settings: options.settings }),
     },
   );
   const createdAt = "2026-06-20T00:00:00.000Z";
@@ -599,5 +602,72 @@ describe("ThreadTitleRegenerationService", () => {
         assert.equal(harness.generateThreadTitle.mock.calls.length, 3);
       }).pipe(Effect.provide(harness.layer));
     }),
+  );
+
+  it.effect(
+    "files a new thread into the group the title model picks, among those the instructions name",
+    () =>
+      Effect.gen(function* () {
+        const harness = makeHarness({
+          generateTitle: () => Effect.succeed({ title: "Generated title", group: " backend " }),
+          settings: {
+            threadGroupsEnabled: true,
+            threadTitleInstructions: "Groups:\n- backend: API work",
+          },
+        });
+        yield* Effect.gen(function* () {
+          const threads = yield* ThreadManagement.ThreadManagementService;
+          const titleRegeneration = yield* ThreadTitleRegeneration.ThreadTitleRegenerationService;
+          const backend = { id: "group-backend", name: "Backend" };
+          const group = (threadId: ThreadId, group: { id: string; name: string }) =>
+            threads.dispatch({
+              type: "thread.group.set",
+              commandId: CommandId.make(`${threadId}:group`),
+              threadId,
+              group,
+            });
+          const titleNew = Effect.fn(function* (name: string) {
+            const threadId = yield* createThread({ command: `${name}:create`, thread: name });
+            yield* dispatchUserMessage({
+              command: `${name}:message`,
+              threadId,
+              text: "Fix the API",
+            });
+            const requestId = yield* armRegeneration({ command: `${name}:title`, threadId });
+            return { threadId, requestId, messageId: MessageId.make(`${name}:message:message`) };
+          });
+          yield* group(
+            yield* createThread({ command: "member:create", thread: "thread:group:member" }),
+            backend,
+          );
+          yield* group(
+            yield* createThread({ command: "other:create", thread: "thread:group:other" }),
+            { id: "group-release", name: "Release checks" },
+          );
+
+          const loose = yield* titleNew("thread:group:loose");
+          yield* titleRegeneration.execute({
+            threadId: loose.threadId,
+            requestId: loose.requestId,
+            kind: { type: "initial", messageId: loose.messageId },
+          });
+          assert.deepEqual(harness.generateThreadTitle.mock.calls[0]?.[0]?.groups, ["Backend"]);
+          assert.equal(harness.generateThreadTitle.mock.calls[0]?.[0]?.projectPath, "/repo");
+          const filed = yield* threads.getThreadProjection(loose.threadId);
+          assert.deepEqual(filed.thread.group, backend);
+          assert.equal(filed.thread.title, "Generated title");
+
+          const placed = yield* titleNew("thread:group:placed");
+          yield* group(placed.threadId, { id: "group-release", name: "Release checks" });
+          yield* titleRegeneration.execute({
+            threadId: placed.threadId,
+            requestId: placed.requestId,
+            kind: { type: "initial", messageId: placed.messageId },
+          });
+          assert.isUndefined(harness.generateThreadTitle.mock.calls[1]?.[0]?.groups);
+          const kept = yield* threads.getThreadProjection(placed.threadId);
+          assert.equal(kept.thread.group?.id, "group-release");
+        }).pipe(Effect.provide(harness.layer));
+      }),
   );
 });

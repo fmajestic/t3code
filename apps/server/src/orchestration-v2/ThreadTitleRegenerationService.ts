@@ -10,7 +10,9 @@ import {
   type ServerSettingsError,
   TextGenerationError,
   type ThreadId,
+  type ThreadGroup,
 } from "@t3tools/contracts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -49,9 +51,15 @@ export class ThreadTitleRegenerationService extends Context.Service<
   }
 >()("t3/orchestration-v2/ThreadTitleRegenerationService") {}
 
+// Users write path rules as "~/personal", so the model sees the path in that form.
+const homeRelativePath = (path: string, home: string) =>
+  path === home || path.startsWith(`${home}/`) || path.startsWith(`${home}\\`)
+    ? `~${path.slice(home.length)}`
+    : path;
+
 type Outcome =
-  | { readonly status: "renamed"; readonly title: string }
-  | { readonly status: "unchanged" }
+  | { readonly status: "renamed"; readonly title: string; readonly group?: ThreadGroup }
+  | { readonly status: "unchanged"; readonly group?: ThreadGroup }
   | { readonly status: "failed"; readonly message: string };
 
 const MAX_FAILURE_MESSAGE_LENGTH = 300;
@@ -110,6 +118,27 @@ const make = Effect.gen(function* () {
           : {}),
       })
       .pipe(Effect.asVoid);
+
+  // Thread groups that the thread title instructions name, largest first, one for each name.
+  const groupsNamedIn = Effect.fn("ThreadTitleRegenerationService.groupsNamedIn")(function* (
+    instructions: string,
+  ) {
+    const text = instructions.toLocaleLowerCase();
+    const { threads: shells } = yield* threads.getShellSnapshot({ location: "active" });
+    const members = new Map<string, { readonly group: ThreadGroup; count: number }>();
+    for (const { group } of shells) {
+      if (!group || !text.includes(group.name.toLocaleLowerCase())) continue;
+      const entry = members.get(group.id);
+      if (entry) entry.count += 1;
+      else members.set(group.id, { group, count: 1 });
+    }
+    const byName = new Map<string, ThreadGroup>();
+    for (const { group } of [...members.values()].sort((a, b) => b.count - a.count)) {
+      const name = group.name.toLocaleLowerCase();
+      if (!byName.has(name)) byName.set(name, group);
+    }
+    return [...byName.values()];
+  });
 
   const messagesThroughRun = Effect.fn("ThreadTitleRegenerationService.messagesThroughRun")(
     function* (threadId: ThreadId, runId: RunId, forkCreatedAt: DateTime.Utc) {
@@ -215,10 +244,19 @@ const make = Effect.gen(function* () {
           message: "This thread has no messages to title yet.",
         };
       }
+      const serverSettingsValue = yield* serverSettings.getSettings;
       const settings = resolveProjectSettings(
-        yield* serverSettings.getSettings,
+        serverSettingsValue,
         projection.thread.projectId,
       ).settings;
+      const instructions = settings.threadTitleInstructions;
+      const groups =
+        input.kind.type === "initial" &&
+        serverSettingsValue.threadGroupsEnabled &&
+        !projection.thread.group &&
+        instructions.trim().length > 0
+          ? yield* groupsNamedIn(instructions)
+          : [];
       // Storage cleanup removes worktrees but keeps the path; CLIs cannot spawn in a missing cwd.
       const worktreePath = projection.thread.worktreePath;
       const worktreeExists =
@@ -231,15 +269,27 @@ const make = Effect.gen(function* () {
         attachments: context.attachments,
         ...(input.kind.type === "regenerate" ? { previousTitle: projection.thread.title } : {}),
         ...(inherited === undefined ? {} : { forkSource: inherited }),
-        instructions: settings.threadTitleInstructions,
+        instructions,
+        ...(groups.length > 0
+          ? {
+              groups: groups.map((group) => group.name),
+              projectPath: homeRelativePath(
+                project.value.workspaceRoot,
+                yield* HostProcess.HomeDirectory,
+              ),
+            }
+          : {}),
         modelSelection: settings.textGenerationModelSelection,
         projectId: projection.thread.projectId,
       });
       const generatedTitle = result.title.trim();
+      const picked = result.group?.trim().toLocaleLowerCase();
+      const group = groups.find((group) => group.name.toLocaleLowerCase() === picked);
+      const filed = group === undefined ? {} : { group };
       return generatedTitle === "New thread" ||
         (input.kind.type === "regenerate" && generatedTitle === projection.thread.title.trim())
-        ? { status: "unchanged" as const }
-        : { status: "renamed" as const, title: result.title };
+        ? { status: "unchanged" as const, ...filed }
+        : { status: "renamed" as const, title: result.title, ...filed };
     }).pipe(
       Effect.retry({
         times: input.kind.type === "initial" ? 2 : 0,
@@ -261,6 +311,27 @@ const make = Effect.gen(function* () {
       return;
     }
     yield* complete({ ...input, outcome });
+    if (outcome.status !== "failed" && outcome.group !== undefined) {
+      // `expectedGroup` refuses the filing when the thread joined a group while it was titled.
+      yield* threads
+        .dispatch({
+          type: "thread.group.set",
+          commandId: CommandId.make(`${input.requestId}:group`),
+          threadId: input.threadId,
+          group: outcome.group,
+          expectedGroup: null,
+        })
+        .pipe(
+          Effect.catchCause((cause) =>
+            Cause.hasInterruptsOnly(cause)
+              ? Effect.interrupt
+              : Effect.logWarning("Filing a new thread into its group failed", {
+                  threadId: input.threadId,
+                  cause,
+                }),
+          ),
+        );
+    }
   });
 
   return ThreadTitleRegenerationService.of({ execute });
