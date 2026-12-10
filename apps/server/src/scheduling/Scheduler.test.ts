@@ -55,6 +55,24 @@ it.effect("does not overlap slow work or hold up another source", () =>
   }).pipe(Effect.provide(Scheduler.layer)),
 );
 
+it("holds due work across short wakes of a sleeping host until it stays awake", () => {
+  const tick = (times: Scheduler.TickTimes, afterMs: number) =>
+    Scheduler.afterTick(times, times.lastTickMs + afterMs);
+  let times: Scheduler.TickTimes = { lastTickMs: 0, wokeAtMs: -Infinity };
+  times = tick(times, 5_000);
+  assert.isTrue(Scheduler.hasStayedAwake(times));
+  // Two 10-second wakes an hour apart, as a closed MacBook does on battery.
+  for (let wake = 0; wake < 2; wake += 1) {
+    times = tick(times, 3_600_000);
+    assert.isFalse(Scheduler.hasStayedAwake(times));
+    times = tick(tick(times, 5_000), 5_000);
+    assert.isFalse(Scheduler.hasStayedAwake(times));
+  }
+  times = tick(times, 3_600_000);
+  for (let n = 0; n < 6; n += 1) times = tick(times, 5_000);
+  assert.isTrue(Scheduler.hasStayedAwake(times));
+});
+
 it.effect("holds due work and the clock until startup recovery activates the server", () =>
   Effect.gen(function* () {
     const activation = yield* Deferred.make<void>();
