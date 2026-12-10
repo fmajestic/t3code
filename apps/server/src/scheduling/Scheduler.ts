@@ -1,4 +1,5 @@
 import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -17,6 +18,26 @@ export class Scheduler extends Context.Service<
     ) => Effect.Effect<void, never, R | Scope.Scope>;
   }
 >()("t3/scheduling/Scheduler") {}
+
+const TICK_MS = 5_000;
+// Ticks stop while the host sleeps, so a gap this long between two of them means it just woke.
+const SLEEP_GAP_MS = 15_000;
+// A sleeping laptop wakes for seconds at a time (macOS dark wake); a run started then stalls for hours.
+const AWAKE_SETTLE_MS = 30_000;
+
+export interface TickTimes {
+  readonly lastTickMs: number;
+  readonly wokeAtMs: number;
+}
+
+/** A backward clock step counts as a wake too, so it cannot hold due work for the size of the step. */
+export const afterTick = (previous: TickTimes, nowMs: number): TickTimes => ({
+  lastTickMs: nowMs,
+  wokeAtMs: Math.abs(nowMs - previous.lastTickMs) > SLEEP_GAP_MS ? nowMs : previous.wokeAtMs,
+});
+
+export const hasStayedAwake = (times: TickTimes): boolean =>
+  times.lastTickMs - times.wokeAtMs >= AWAKE_SETTLE_MS;
 
 const make = Effect.gen(function* () {
   const sources = yield* Ref.make(new Map<symbol, Effect.Effect<void>>());
@@ -55,7 +76,20 @@ const make = Effect.gen(function* () {
   const tick = Ref.get(sources).pipe(
     Effect.flatMap((current) => Effect.forEach(current.values(), (run) => run, { discard: true })),
   );
-  yield* forkParked(Effect.sleep("5 seconds").pipe(Effect.andThen(tick), Effect.forever));
+  yield* forkParked(
+    Effect.gen(function* () {
+      let times: TickTimes = { lastTickMs: yield* Clock.currentTimeMillis, wokeAtMs: -Infinity };
+      while (true) {
+        yield* Effect.sleep(TICK_MS);
+        const wokeAtMs = times.wokeAtMs;
+        times = afterTick(times, yield* Clock.currentTimeMillis);
+        if (times.wokeAtMs !== wokeAtMs) {
+          yield* Effect.logInfo("Scheduler holds due work until the host stays awake");
+        }
+        if (hasStayedAwake(times)) yield* tick;
+      }
+    }),
+  );
   return Scheduler.of({ register });
 });
 
