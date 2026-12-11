@@ -633,6 +633,7 @@ const LatestUserMessageRow = Schema.Struct({
 export interface ThreadSearchHit {
   readonly threadId: ThreadId;
   readonly projectId: ProjectId;
+  readonly projectTitle: string;
   readonly title: string;
   readonly source: "title" | OrchestrationThreadSearchSource;
   readonly snippet?: string;
@@ -1169,9 +1170,7 @@ export const make = Effect.gen(function* () {
       titleCandidateSubject,
     );
     titleCandidateSubjects = kept;
-    const titleById = new Map(
-      candidates.map((subject) => [subject.base.id, subject.title] as const),
-    );
+    const candidateById = new Map(candidates.map((subject) => [subject.base.id, subject] as const));
     const titleRanked = yield* rankTitles({
       candidates,
       normalizedQuery,
@@ -1182,6 +1181,7 @@ export const make = Effect.gen(function* () {
     const titleHits: ThreadSearchHit[] = titleRanked.slice(0, limit).map(({ item }) => ({
       threadId: item.base.id,
       projectId: item.projectId,
+      projectTitle: item.projectTitle,
       title: item.title,
       source: "title",
     }));
@@ -1195,12 +1195,14 @@ export const make = Effect.gen(function* () {
       excludedThreadIds: shown,
       picks: false,
     });
-    const messageHits = matches
-      .filter((match) => titleById.has(match.threadId))
-      .map(({ quality: _quality, hits: _hits, messageId: _messageId, ...match }) => ({
-        ...match,
-        title: titleById.get(match.threadId)!,
-      }));
+    const messageHits = matches.flatMap(
+      ({ quality: _quality, hits: _hits, messageId: _messageId, ...match }) => {
+        const candidate = candidateById.get(match.threadId);
+        return candidate
+          ? [{ ...match, projectTitle: candidate.projectTitle, title: candidate.title }]
+          : [];
+      },
+    );
     // Titles come first, but a fifth of the slots stay for message matches,
     // as the palette keeps its "In messages" section.
     const messageSlots = Math.min(messageHits.length, Math.floor(limit / 5));
