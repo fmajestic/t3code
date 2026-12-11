@@ -914,6 +914,14 @@ it.layer(layerTest)("ThreadSearch.searchThreads", (it) => {
           [messageOnly, "user"],
         ],
       );
+      // Without a project, every project is searched and each match names its own.
+      assert.deepEqual(
+        (yield* search.searchThreads({ query: "everywhere" })).matches.map((match) => [
+          match.threadId,
+          match.projectTitle,
+        ]),
+        [[elsewhere, otherProject]],
+      );
       // With one slot, an exact title keeps it.
       assert.deepEqual(
         (yield* search.searchThreads({ query: "auth", projectId: project, limit: 1 })).matches.map(

@@ -494,6 +494,7 @@ const LatestUserMessageRow = Schema.Struct({
 export interface ThreadSearchHit {
   readonly threadId: ThreadId;
   readonly projectId: ProjectId;
+  readonly projectTitle: string;
   readonly title: string;
   readonly source: "title" | OrchestrationThreadSearchSource;
   readonly snippet?: string;
@@ -849,7 +850,7 @@ export const make = Effect.gen(function* () {
     // Agents call this rarely, and a project has hundreds of threads, not
     // millions, so ranking every active thread in memory stays cheap.
     const candidates = yield* read(titleCandidates({ projectId: input.projectId ?? null }));
-    const titleById = new Map(candidates.map((row) => [row.thread.id, row.thread.title] as const));
+    const candidateById = new Map(candidates.map((row) => [row.thread.id, row] as const));
     const titleRanked = yield* rankTitles({
       candidates,
       idOf: (row) => row.thread.id,
@@ -885,6 +886,7 @@ export const make = Effect.gen(function* () {
     const titleHits: ThreadSearchHit[] = titleRanked.slice(0, limit).map(({ item }) => ({
       threadId: item.thread.id,
       projectId: item.thread.projectId,
+      projectTitle: item.projectTitle,
       title: item.thread.title,
       source: "title",
     }));
@@ -898,12 +900,14 @@ export const make = Effect.gen(function* () {
       excludedThreadIds: shown,
       picks: false,
     });
-    const messageHits = matches
-      .filter((match) => titleById.has(match.threadId))
-      .map(({ quality: _quality, hits: _hits, messageId: _messageId, ...match }) => ({
-        ...match,
-        title: titleById.get(match.threadId)!,
-      }));
+    const messageHits = matches.flatMap(
+      ({ quality: _quality, hits: _hits, messageId: _messageId, ...match }) => {
+        const candidate = candidateById.get(match.threadId);
+        return candidate
+          ? [{ ...match, projectTitle: candidate.projectTitle, title: candidate.thread.title }]
+          : [];
+      },
+    );
     // Titles come first, but a fifth of the slots stay for message matches,
     // as the palette keeps its "In messages" section.
     const messageSlots = Math.min(messageHits.length, Math.floor(limit / 5));
