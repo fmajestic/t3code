@@ -612,7 +612,8 @@ describe("GhosttyTerminalSurface visibility", () => {
 
   it("keeps a selection through redraws until the selected text changes", async () => {
     const harness = createHarness();
-    const surface = await harness.create();
+    const onSelectionEnd = vi.fn();
+    const surface = await harness.create({ onSelectionEnd });
     const seed = nextTerminalAttachSeedState();
     let state = applyTerminalAttachStreamEvent(seed, {
       type: "snapshot",
@@ -636,6 +637,7 @@ describe("GhosttyTerminalSurface visibility", () => {
     harness.pointer("pointermove", 85, 1);
     harness.pointer("pointerup", 85, 0);
     expect(surface.getSelection()).toBe("* Working |");
+    expect(onSelectionEnd.mock.calls).toEqual([["* Working |"]]);
 
     // A TUI repaints its spinner line in place, the way Claude Code redraws.
     const redraw = (data: string) => {

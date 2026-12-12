@@ -88,7 +88,7 @@ import {
 import { readLocalApi } from "~/localApi";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { confirmTerminalClose } from "~/lib/terminalCloseConfirm";
-import { useClientSettings } from "../hooks/useSettings";
+import { getClientSettings, useClientSettings } from "../hooks/useSettings";
 import { getFileMetadataQueryAtom } from "../hooks/useFileMetadata";
 import { FileMetadataThreadContext } from "../hooks/FileMetadataThreadProvider";
 import { useLocalStorage } from "../hooks/useLocalStorage";
@@ -806,6 +806,24 @@ function TerminalSessionViewport({
           void sendTerminalInput(data, readMessages()(msg("Terminal write failed")), "reply"),
         onResize: (cols, rows) => void resizeTerminal(cols, rows),
         onSelectionChange: () => {},
+        onSelectionEnd: (text) => {
+          if (!getClientSettings().copyOnSelect) return;
+          void writeTextToClipboard(text, {
+            target: "terminal selection",
+            unavailableMessage: msg(
+              "Clipboard API is unavailable while copying terminal selection.",
+            ),
+            failureMessage: msg("Failed to copy terminal selection to the clipboard."),
+          }).catch((error: unknown) => {
+            const activeTerminal = terminalRef.current;
+            if (!activeTerminal) return;
+            writeSystemMessage(
+              activeTerminal,
+              thrownErrorMessage(error, readMessages()) ??
+                readMessages()(msg("Unable to copy terminal selection")),
+            );
+          });
+        },
         beforeKey: (event) => handleBeforeKey(event),
         onLinkActivate: (text, event) => handleLinkActivate(text, event),
         canActivateLink: (text) => canActivateTerminalLink(text),

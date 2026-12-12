@@ -919,6 +919,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("timestamp clock locale system browser os 12 hour 24 hour")],
   },
   {
+    id: "copy-on-select",
+    title: msg("Copy on select"),
+    to: "/settings/general",
+    searchTerms: [msg("terminal clipboard selection highlight drag double triple click")],
+  },
+  {
     id: "response-streaming",
     title: msg("Response streaming"),
     to: "/settings/threads",

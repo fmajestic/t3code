@@ -581,6 +581,8 @@ export interface GhosttyTerminalSurfaceOptions {
   readonly onReply: (data: string) => void;
   readonly onResize: (cols: number, rows: number) => void;
   readonly onSelectionChange: () => void;
+  /** A mouse selection gesture (drag, or a double or triple click) ended with text selected. */
+  readonly onSelectionEnd?: (text: string) => void;
   readonly beforeKey: (event: KeyboardEvent) => boolean;
   readonly onLinkActivate: (text: string, event: MouseEvent) => void;
   readonly canActivateLink?: (text: string) => boolean;
@@ -2016,6 +2018,10 @@ export class GhosttyTerminalSurface {
       this.clearSelection();
     }
     this.options.onSelectionChange();
+    if (event.type === "pointerup" && this.options.onSelectionEnd) {
+      const selection = this.getSelection();
+      if (selection.length > 0) this.options.onSelectionEnd(selection);
+    }
   };
 
   private readonly onWheel = (event: WheelEvent) => {
