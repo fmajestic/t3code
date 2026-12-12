@@ -104,7 +104,11 @@ export function useOpenInPreferredEditor(
 
   return async (
     targetPath: string,
-    options?: { readonly exactPath?: boolean },
+    options?: {
+      readonly exactPath?: boolean;
+      /** Open with the host's default app for the file, as its file manager would. */
+      readonly systemApp?: boolean;
+    },
   ): Promise<
     AtomCommandResult<
       EditorId,
@@ -133,7 +137,9 @@ export function useOpenInPreferredEditor(
         ),
       );
     }
-    const editor = resolveAndPersistPreferredEditor(availableEditors);
+    const editor = options?.systemApp
+      ? (availableEditors.find((id) => id === "file-manager") ?? null)
+      : resolveAndPersistPreferredEditor(availableEditors);
     if (!editor) {
       return AsyncResult.failure(
         Cause.fail(
@@ -150,8 +156,18 @@ export function useOpenInPreferredEditor(
     const result = await openInEditor({
       environmentId,
       input: {
-        cwd: uri ? safeDecodeURIComponent(uri.path) : targetPath,
-        ...(uri ? { position: { line, column } } : options?.exactPath ? { position: {} } : {}),
+        cwd: uri
+          ? safeDecodeURIComponent(uri.path)
+          : options?.systemApp
+            ? splitFilePathPosition(targetPath).path
+            : targetPath,
+        ...(options?.systemApp
+          ? {}
+          : uri
+            ? { position: { line, column } }
+            : options?.exactPath
+              ? { position: {} }
+              : {}),
         editor,
         ...(projectRoot ? { projectRoot } : {}),
       },
