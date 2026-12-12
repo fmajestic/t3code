@@ -67,7 +67,11 @@ import { formatThreadFindCount } from "./chat/threadFind";
 import { FindBar } from "./FindBar";
 import { type GhosttyColor, type GhosttyTheme } from "@t3tools/terminal-ghostty/core";
 import { useOpenInPreferredEditor } from "../editorPreferences";
-import { isTerminalUrl, resolveTerminalLinkTarget } from "@t3tools/terminal-ghostty/links";
+import {
+  isTerminalLinkActivation,
+  isTerminalUrl,
+  resolveTerminalLinkTarget,
+} from "@t3tools/terminal-ghostty/links";
 import {
   isDiffToggleShortcut,
   isTerminalClearShortcut,
@@ -645,7 +649,9 @@ function TerminalSessionViewport({
     availableEditors ?? [],
     worktreePath ?? cwd,
   );
-  const openTerminalPath = useEffectEvent((target: string) => openInPreferredEditor(target));
+  const openTerminalPath = useEffectEvent((target: string, systemApp: boolean) =>
+    openInPreferredEditor(target, { systemApp }),
+  );
   const openPreview = useAtomCommand(previewEnvironment.open, {
     reportFailure: false,
   });
@@ -1302,7 +1308,7 @@ function TerminalSessionViewport({
         }
         const target = resolveTerminalLinkTarget(text, cwd, readHostname(), readHomeDirectory());
         void (async () => {
-          const result = await openTerminalPath(target);
+          const result = await openTerminalPath(target, isTerminalLinkActivation(event));
           if (result._tag === "Success" || isAtomCommandInterrupted(result)) {
             return;
           }
