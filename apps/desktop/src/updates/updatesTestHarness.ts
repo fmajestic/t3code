@@ -98,6 +98,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
         fullChangelog = value;
       }),
     setDisableDifferentialDownload: () => options.setDisableDifferentialDownload ?? Effect.void,
+    clearInstalledDownload: () => Effect.void,
     checkForUpdates: () =>
       Effect.sync(() => {
         checkCount += 1;

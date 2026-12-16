@@ -1,5 +1,7 @@
-// oxlint-disable effecttsgo/node-builtin-import -- Runs the same shell command electron-updater would, without blocking.
+// oxlint-disable effecttsgo/node-builtin-import -- Runs the same shell command electron-updater would, without blocking, and reads its download cache.
 import * as NodeChildProcess from "node:child_process";
+import * as NodeFSP from "node:fs/promises";
+import * as NodePath from "node:path";
 
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -135,6 +137,36 @@ const installDebInBackground = async (
   }
 };
 
+interface DownloadCacheInternals {
+  getOrCreateDownloadHelper: () => Promise<{
+    readonly cacheDirForPendingUpdate: string;
+    cleanCacheDirForPendingUpdate: () => Promise<void>;
+  }>;
+}
+
+// Artifacts are named `T3-Code-<version>-<arch>.<ext>`; a dash after the match is a longer prerelease version.
+const isDownloadOfVersion = (fileName: string, version: string) => {
+  const marker = `-${version}-`;
+  const at = fileName.indexOf(marker);
+  return at !== -1 && !fileName.slice(at + marker.length).includes("-");
+};
+
+// electron-updater empties its pending folder only when the next update downloads.
+const clearInstalledDownload = async (version: string) => {
+  const helper = await (
+    autoUpdater as unknown as DownloadCacheInternals
+  ).getOrCreateDownloadHelper();
+  const info: { readonly fileName?: unknown } = JSON.parse(
+    await NodeFSP.readFile(
+      NodePath.join(helper.cacheDirForPendingUpdate, "update-info.json"),
+      "utf8",
+    ),
+  );
+  if (typeof info.fileName === "string" && isDownloadOfVersion(info.fileName, version)) {
+    await helper.cleanCacheDirForPendingUpdate();
+  }
+};
+
 export type ElectronUpdaterFeedUrl = Parameters<AutoUpdater["setFeedURL"]>[0];
 
 export class ElectronUpdaterCheckForUpdatesError extends Schema.TaggedError<ElectronUpdaterCheckForUpdatesError>()(
@@ -194,6 +226,7 @@ export class ElectronUpdater extends Context.Service<
     readonly setAllowDowngrade: (value: boolean) => Effect.Effect<void>;
     readonly setFullChangelog: (value: boolean) => Effect.Effect<void>;
     readonly setDisableDifferentialDownload: (value: boolean) => Effect.Effect<void>;
+    readonly clearInstalledDownload: (version: string) => Effect.Effect<void>;
     readonly checkForUpdates: (
       manualInstall: boolean,
     ) => Effect.Effect<void, ElectronUpdaterCheckForUpdatesError>;
@@ -327,6 +360,10 @@ export const make = ElectronUpdater.of({
       });
     },
   ),
+  clearInstalledDownload: Effect.fn("ElectronUpdater.clearInstalledDownload")(function (version) {
+    // No update-info.json means nothing was downloaded.
+    return Effect.promise(() => clearInstalledDownload(version).catch(() => undefined));
+  }),
   checkForUpdates: Effect.fn("ElectronUpdater.checkForUpdates")(function (manualInstall) {
     const channel = autoUpdater.channel;
     return Effect.tryPromise({
