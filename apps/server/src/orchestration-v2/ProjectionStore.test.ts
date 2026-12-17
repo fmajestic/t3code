@@ -9800,6 +9800,9 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         view: "activity",
       });
       assert.equal(sideChatTimeline.totalItems, 0);
+      assert.deepEqual(yield* projectionStore.listSideChats(sourceThreadId), [
+        { threadId: sideChatThreadId, title: "Imported fork target" },
+      ]);
     }),
   );
 

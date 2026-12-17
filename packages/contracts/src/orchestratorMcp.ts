@@ -578,6 +578,16 @@ export const OrchestratorMcpThreadDetail = Schema.Struct({
   relationshipToParent: Schema.NullOr(Schema.Literals(["fork", "subagent"])),
   readOnly: OrchestratorMcpThreadReadOnly,
   movedTo: OrchestratorMcpThreadMovedTo,
+  /** Side chats opened beside this thread, oldest first; read each by `threadId`. Absent when none. */
+  sideChats: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        threadId: ThreadId,
+        title: Schema.String,
+        link: Schema.optional(Schema.String),
+      }),
+    ),
+  ),
   /** The linked environment's thread that delegated this one; absent otherwise. */
   delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
   runCount: NonNegativeInt,
