@@ -105,10 +105,14 @@ export const groupSpawnedThread = Effect.fn("SpawnGroup.groupSpawnedThread")(fun
   once?: string,
 ) {
   if (scope.threadGroups !== true) return;
+  // A side chat shares no group, so its launch groups with the thread the side chat belongs to.
+  const launcher = yield* threads.getThreadShell(parentId).pipe(Effect.orElseSucceed(() => null));
+  const groupedId =
+    launcher?.lineage.sideChat === true ? (launcher.lineage.parentThreadId ?? parentId) : parentId;
   yield* Effect.acquireUseRelease(
-    enterBatch(parentId),
-    (batch) => groupInBatch(batch, threads, parentId, joinChild, once),
-    (batch) => leaveBatch(threads, parentId, batch),
+    enterBatch(groupedId),
+    (batch) => groupInBatch(batch, threads, groupedId, joinChild, once),
+    (batch) => leaveBatch(threads, groupedId, batch),
   );
 });
 
