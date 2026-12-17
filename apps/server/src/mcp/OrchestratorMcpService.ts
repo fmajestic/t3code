@@ -4151,15 +4151,32 @@ const make = Effect.gen(function* () {
         input.afterPosition === undefined &&
         input.itemId === undefined &&
         (input.beforePosition === undefined || input.beforePosition >= timeline.totalItems);
-      const thread = threadDetail(
-        scope,
-        target,
-        runCount,
-        timeline.totalItems,
-        shell,
-        yield* Clock.currentTimeMillis,
-        firstPage,
-      );
+      // Side chats are in no list or search, so a read of the parent is the only way to find them.
+      const sideChats =
+        input.itemId === undefined
+          ? yield* threadManagement
+              .listSideChats(shell.id)
+              .pipe(Effect.mapError(threadManagementFailure))
+          : [];
+      const thread = {
+        ...threadDetail(
+          scope,
+          target,
+          runCount,
+          timeline.totalItems,
+          shell,
+          yield* Clock.currentTimeMillis,
+          firstPage,
+        ),
+        ...(sideChats.length === 0
+          ? {}
+          : {
+              sideChats: sideChats.map((sideChat) => ({
+                ...sideChat,
+                link: threadLinkFor(scope, sideChat.threadId, sideChat.title),
+              })),
+            }),
+      };
       const effectiveRunLimit = input.runLimit ?? (firstPage ? DEFAULT_THREAD_RUN_LIMIT : 0);
       const recentRuns =
         effectiveRunLimit === 0
