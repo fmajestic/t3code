@@ -3473,6 +3473,44 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       });
       const joiner = (yield* orchestrator.getThreadProjection(joinerId)).thread;
       assert.equal(DateTime.formatIso(joiner.snoozedUntil!), "2099-07-25T09:00:00.000Z");
+      // A group has one name. A thread that joins under another name takes the group's.
+      const groupOf = (id: ThreadId) =>
+        orchestrator
+          .getThreadProjection(id)
+          .pipe(Effect.map((projection) => projection.thread.group));
+      const lateJoinerId = ThreadId.make("lifecycle-late-joiner");
+      yield* orchestrator.dispatch({
+        ...create,
+        commandId: CommandId.make("lifecycle-late-joiner-c"),
+        threadId: lateJoinerId,
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.group.set",
+        commandId: CommandId.make("lifecycle-late-joiner-g"),
+        threadId: lateJoinerId,
+        group: { ...sleepers, name: "Old name" },
+      });
+      assert.deepEqual(yield* groupOf(lateJoinerId), sleepers);
+      // A rename of one member reaches the others, archived ones too. The command a client still
+      // sends for another member, which expects the old name, is accepted.
+      yield* orchestrator.dispatch({
+        type: "thread.archive",
+        commandId: CommandId.make("lifecycle-joiner-archive"),
+        threadId: joinerId,
+      });
+      const renamed = { ...sleepers, name: "Awake" };
+      const rename = (id: ThreadId) =>
+        orchestrator.dispatch({
+          type: "thread.group.set",
+          commandId: CommandId.make(`lifecycle-rename-${id}`),
+          threadId: id,
+          group: renamed,
+          expectedGroup: sleepers,
+        });
+      yield* rename(lateJoinerId);
+      assert.deepEqual(yield* groupOf(joinerId), renamed);
+      assert.deepEqual(yield* groupOf(ThreadId.make("lifecycle-sleeper-20")), renamed);
+      yield* rename(joinerId);
       yield* settings.updateSettings({ threadGroupsEnabled: false });
       assert.isNull(yield* createdGroup("lifecycle-ungrouped-create"));
 

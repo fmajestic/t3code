@@ -1961,6 +1961,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   >();
   const messageIntake = yield* KeyedLock.make<ThreadId>();
   const nativeImportLocks = yield* KeyedLock.make<ProviderThreadId>();
+  const threadGroupWrites = yield* KeyedLock.make<string>();
   // Read once: the policy is fixed for the server's life, and dispatch takes it as an input.
   const { managedPolicy } = serverSettings;
   const runtimeModeCeiling: RuntimeModeCeiling | undefined =
@@ -5184,7 +5185,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           cause: "Thread groups is off on this machine. Turn it on in its Settings → Labs.",
         });
       }
-      if (command.expectedGroup !== undefined && !sameGroup(command.expectedGroup)) {
+      // A client renames with one command per member, each expecting the old name. The first
+      // one renames every member, so the others find the new name in place.
+      if (
+        command.expectedGroup !== undefined &&
+        !sameGroup(command.expectedGroup) &&
+        !(command.group !== null && sameGroup(command.group))
+      ) {
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
@@ -19336,6 +19343,61 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ),
     );
 
+  /**
+   * Each member stores its own copy of the group's name and icon. A thread that joins takes the
+   * members' copy, and a change to one member's copy goes to all, archived ones too. The caller
+   * holds the group's lock, taken before any thread's, so two renames cannot each reach half.
+   */
+  const dispatchThreadGroupJoin = Effect.fn("Orchestrator.dispatchThreadGroupJoin")(function* (
+    command: Extract<DispatchCommand, { readonly type: "thread.group.set" }>,
+    group: ThreadGroup,
+  ) {
+    const heldBy = (threadId: ThreadId) =>
+      findThread(threadId).pipe(Effect.map((thread) => thread?.group ?? undefined));
+    const send = (next: typeof command) =>
+      threadDispatch.withLock(next.threadId, dispatchWithReceiptEffect(next));
+    const before = yield* heldBy(command.threadId);
+    if (before?.id !== group.id) {
+      const [memberId] = yield* projectionStore
+        .getThreadGroupMemberIds(group.id)
+        .pipe(mapDispatchError(command));
+      const held = memberId === undefined ? undefined : yield* heldBy(memberId);
+      const icon = held?.icon ?? group.icon;
+      return yield* send(
+        held === undefined
+          ? command
+          : { ...command, group: { id: group.id, name: held.name, ...(icon ? { icon } : {}) } },
+      );
+    }
+    const result = yield* send(command);
+    if (result.replayed || sameThreadGroup(before, group)) return result;
+    const memberIds = yield* projectionStore
+      .getThreadGroupMemberIds(group.id, { includeArchived: true })
+      .pipe(mapDispatchError(command));
+    // Not interruptible, so a client that disconnects leaves no member with the old name.
+    yield* Effect.forEach(
+      memberIds,
+      Effect.fnUntraced(function* (memberId) {
+        const held = memberId === command.threadId ? undefined : yield* heldBy(memberId);
+        if (held === undefined) return;
+        // Older clients drop the icon, so a rename without one keeps each member's own.
+        const icon = group.icon ?? held.icon;
+        const next = { id: group.id, name: group.name, ...(icon ? { icon } : {}) };
+        if (sameThreadGroup(held, next)) return;
+        // `expectedGroup` skips a member that left the group after this read.
+        yield* send({
+          type: "thread.group.set",
+          commandId: CommandId.make(`${command.commandId}:member:${memberId}`),
+          threadId: memberId,
+          group: next,
+          expectedGroup: held,
+        }).pipe(Effect.ignore);
+      }),
+      { discard: true },
+    ).pipe(Effect.ignore, Effect.uninterruptible);
+    return result;
+  });
+
   // dispatchCommandWithReceipt owns the dispatch span; this wrapper selects the thread locks.
   const dispatchWithReceipt = Effect.fnUntraced(function* (command: DispatchCommand) {
     // The latest stable run is the one with a checkpoint. Wait for a just-completed run's capture,
@@ -19352,6 +19414,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         command.dispatchMode.type === "queue_after_active")
     ) {
       yield* ensureLaunchWorktree(command);
+    }
+    if (command.type === "thread.group.set" && command.group !== null) {
+      return yield* threadGroupWrites.withLock(
+        command.group.id,
+        dispatchThreadGroupJoin(command, command.group),
+      );
     }
     const dispatch = threadDispatch.withLock(
       commandThreadId(command),

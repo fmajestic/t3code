@@ -861,6 +861,14 @@ export interface ProjectionStoreV2Shape {
   readonly getShellSnapshot: (
     options?: ShellSnapshotOptions,
   ) => Effect.Effect<OrchestrationV2ThreadShellSnapshot, ProjectionStoreV2Error>;
+  /**
+   * The threads that hold a group, the latest updated first. Archived ones only on request: no
+   * index covers them, so that read scans every thread.
+   */
+  readonly getThreadGroupMemberIds: (
+    groupId: string,
+    options?: { readonly includeArchived?: boolean },
+  ) => Effect.Effect<ReadonlyArray<ThreadId>, ProjectionStoreV2Error>;
   readonly getPendingHandoffSnapshot: () => Effect.Effect<
     { readonly threadIds: ReadonlyArray<ThreadId>; readonly snapshotSequence: number },
     ProjectionStoreV2Error
@@ -13151,6 +13159,20 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       Effect.mapError(shellSnapshotReadError),
     );
 
+    const getThreadGroupMemberIds: ProjectionStoreV2Shape["getThreadGroupMemberIds"] = Effect.fn(
+      "ProjectionStore.getThreadGroupMemberIds",
+    )(function* (groupId, options) {
+      const rows = yield* sql<{ readonly thread_id: string }>`
+          SELECT t.thread_id FROM orchestration_v2_projection_threads t
+          WHERE t.deleted_at IS NULL${
+            options?.includeArchived === true ? sql`` : sql` AND t.archived_at IS NULL`
+          }
+            AND ${indexedField("$.group.id")} = ${groupId}
+          ORDER BY t.updated_at DESC, t.thread_id DESC
+        `;
+      return rows.map((row) => ThreadId.make(row.thread_id));
+    }, Effect.mapError(shellSnapshotReadError));
+
     const listActiveSubagentThreadIds = Effect.fn("ProjectionStore.listActiveSubagentThreadIds")(
       function* () {
         const rows = yield* sql<{ readonly thread_id: string }>`
@@ -13497,6 +13519,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       getLiveSessionCwds: readOnReader(getLiveSessionCwds),
       getPullRequestSnapshot: readOnReader(getPullRequestSnapshot),
       getPendingHandoffSnapshot: readOnReader(getPendingHandoffSnapshot),
+      getThreadGroupMemberIds: readOnReader(getThreadGroupMemberIds),
       listActiveSubagentThreadIds: readOnReader(listActiveSubagentThreadIds),
       countThreads: readOnReader(countThreads),
       findWelcomeThreadId: readOnReader(findWelcomeThreadId),
