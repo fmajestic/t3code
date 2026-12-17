@@ -16570,9 +16570,10 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
             yield* addAssistant(budgetThread, runBudget, nodeBudget, ord++, `${i}:${largeBody}`),
           );
         }
-        // Two commands keep all four large replies in the fold before the short sign-off.
-        yield* addWork(budgetThread, runBudget, nodeBudget, ord++);
-        yield* addWork(budgetThread, runBudget, nodeBudget, ord++);
+        // Four commands keep all four large replies in the fold before the short sign-off.
+        for (let i = 0; i < 4; i += 1) {
+          yield* addWork(budgetThread, runBudget, nodeBudget, ord++);
+        }
         yield* addAssistant(budgetThread, runBudget, nodeBudget, ord++, "Budget run finished.");
         const budgetSnap = yield* store.getThreadSnapshotWindow(budgetThread, {
           rowLimit: THREAD_HISTORY_SNAPSHOT_ROW_LIMIT,

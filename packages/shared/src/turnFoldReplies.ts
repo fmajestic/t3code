@@ -50,8 +50,8 @@ const INTERACTIVE_PAUSE_TOOL_RE =
 const HOUSEKEEPING_TOOL_RE =
   /(?:^|[._:/-])(?:watch_pull_request|unwatch_pull_request|link_pull_requests?|link_issue|t3_background_wait|taskstop|manage_task|t3_preview_close|preview_close|device_close|t3_thread_organize)$/i;
 const MAX_HOUSEKEEPING_TOOLS = 4;
-// A long answer stays visible across one real tool call before the sign-off, e.g. a notes edit.
-const MAX_WORK_AFTER_LONG_ANSWER = 1;
+// A long answer stays visible across a few real tool calls before the closing reply, e.g. a notes edit.
+const MAX_WORK_AFTER_LONG_ANSWER = 3;
 const MIN_ANSWER_LENGTH = 180;
 // Trimmed replies longer than this fail isThinReply (<=260) and isShortInterimNarration (<320)
 // and exceed the max 1.5x thin-reply ratio (260 * 1.5 = 390). Server paging bounds longer
@@ -180,7 +180,8 @@ function replyBefore(
 /**
  * Replies a collapsed turn keeps visible besides its last one: mid-turn async
  * notifications, the reply before an answered question, the reply a steer
- * responded to, and the answer a short sign-off followed.
+ * responded to, the answer a short sign-off followed, and a long answer that
+ * only a few tool calls separate from the last reply.
  */
 export function selectRetainedTurnFoldAssistantIds(
   entries: ReadonlyArray<TurnFoldReplyEntry>,
@@ -224,14 +225,15 @@ export function selectRetainedTurnFoldAssistantIds(
   const terminal = entries[terminalIndex];
   if (terminal?.kind !== "assistant") return retained;
   const terminalText = terminal.text.trim();
-  if (!isThinReply(terminalText)) return retained;
+  // Tool names matter only before a thin sign-off, so server paging reads none for other turns.
+  const thinTerminal = isThinReply(terminalText);
   let housekeepingTools = 0;
   let workItems = 0;
   const reply = replyBefore(entries, terminalIndex, (skipped) => {
     if (skipped.kind === "assistant") {
       return isAsyncAssistantReply(skipped) || skipped.text.trim().length < MIN_ANSWER_LENGTH;
     }
-    if (toolMatches(skipped, HOUSEKEEPING_TOOL_RE, onUnread)) {
+    if (thinTerminal && toolMatches(skipped, HOUSEKEEPING_TOOL_RE, onUnread)) {
       housekeepingTools += 1;
       return housekeepingTools <= MAX_HOUSEKEEPING_TOOLS;
     }
@@ -241,8 +243,13 @@ export function selectRetainedTurnFoldAssistantIds(
   });
   if (reply === null || reply.phase !== undefined) return retained;
   const text = reply.text.trim();
-  if (workItems > 0 && text.length < TURN_FOLD_CLASSIFICATION_TEXT_MAX_CHARS) return retained;
-  if (text.length >= terminalText.length * 1.5 && !isShortInterimNarration(text)) {
+  if (
+    text.length >= TURN_FOLD_CLASSIFICATION_TEXT_MAX_CHARS ||
+    (thinTerminal &&
+      workItems === 0 &&
+      text.length >= terminalText.length * 1.5 &&
+      !isShortInterimNarration(text))
+  ) {
     retained.add(reply.id);
   }
   return retained;

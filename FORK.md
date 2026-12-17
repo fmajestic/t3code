@@ -55,6 +55,7 @@ None right now.
 - **An installed update leaves no second installer behind**: on startup the desktop app deletes the downloaded update package once the running version is the one it installs. The updater otherwise keeps it until the next update downloads, next to the installer copy it needs for differential downloads: on Windows both are in `%LOCALAPPDATA%\t3code-updater`, the package under `pending`.
 - **Agents search threads in every project**: an agent's `t3_thread_search` covers every project unless it passes `projectId`, and each match names its project. Upstream searches only the project of the thread the agent runs in, so "find the thread where we did X" from another project came back empty.
 - **Triage CLI test passes on macOS**: `apps/server/src/cli/triage.test.ts` resolves its temp folder before use. macOS keeps temp folders under a symlink (`/var` to `/private/var`), so the test compared an unresolved path with the resolved one the launched agent reports, and failed. Upstream runs server tests on Linux only, where the two match.
+- **A long answer stays visible above later tool calls**: when an agent writes a long answer, runs up to three tool calls such as a notes edit, and then closes with another reply, the collapsed turn shows both replies. Upstream keeps the long answer only across one tool call and only when the closing reply is a short sign-off, so an answer followed by two commands and a two-paragraph wrap-up was hidden behind "Worked for". Web, desktop and mobile.
 
 ## Fork only
 

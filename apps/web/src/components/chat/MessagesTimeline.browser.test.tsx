@@ -483,9 +483,11 @@ describe("MessagesTimeline work rows", () => {
         message(`Earlier context ${index}`, {}, `context-${index}`),
       ),
       message("Progress details\n\n".repeat(50), { role: "assistant", runId }, "progress"),
-      // Two tools keep the long progress message folded so the heading is visible at the bottom.
+      // Four tools keep the long progress message folded so the heading is visible at the bottom.
       work("work-step", { runId, label: "Ran check", tone: "tool" }),
       work("work-test", { runId, label: "Ran tests", tone: "tool" }),
+      work("work-lint", { runId, label: "Ran lint", tone: "tool" }),
+      work("work-build", { runId, label: "Ran build", tone: "tool" }),
       message("Done", { role: "assistant", runId }, "final"),
     ];
     await using screen = await render(<MessagesTimeline {...props} timelineEntries={entries} />, {

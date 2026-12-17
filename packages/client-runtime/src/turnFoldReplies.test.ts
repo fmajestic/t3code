@@ -63,14 +63,26 @@ describe("turnFoldReplies", () => {
         ),
       ).toEqual(["answer"]);
     });
-    it("keeps a long answer when one tool call separates them", () => {
+    it("keeps a long answer when a few tool calls separate them", () => {
       const longAnswer = { ...answer, text: `## Findings\n\n- ${answer.text}\n- ${answer.text}` };
       const edit = { kind: "work" } as const;
       expect(retained(longAnswer, edit)).toEqual(["answer"]);
       // Server paging sees a long reply as this placeholder and must agree.
       expect(retained({ ...answer, text: "x".repeat(400) }, edit)).toEqual(["answer"]);
-      expect(retained(longAnswer, edit, edit)).toEqual([]);
+      expect(retained(longAnswer, edit, edit, edit)).toEqual(["answer"]);
+      expect(retained(longAnswer, edit, edit, edit, edit)).toEqual([]);
       expect(retained(answer, edit)).toEqual([]);
+    });
+    it("keeps a long answer when the closing reply is an answer too", () => {
+      const long = { ...answer, text: "x".repeat(400) };
+      const closing = { kind: "assistant", id: "closing", text: "y".repeat(400) } as const;
+      const edit = { kind: "work" } as const;
+      const kept = (...entries: TurnFoldReplyEntry[]) => [
+        ...selectRetainedTurnFoldAssistantIds([...entries, closing]),
+      ];
+      expect(kept(long, edit, edit)).toEqual(["answer"]);
+      expect(kept(long, edit, edit, edit, edit)).toEqual([]);
+      expect(kept(answer, watch)).toEqual([]);
     });
     it("excludes delivery=async messages from terminal selection and keeps them inline", () => {
       const asyncNote: TurnFoldReplyEntry = {
