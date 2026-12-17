@@ -184,6 +184,37 @@ function ThreadGroupsRow() {
           aria-label={gt`Thread groups`}
         />
       }
+    >
+      {settings.threadGroupsEnabled ? (
+        <div className="mt-2 mb-2 border-l-2 border-border/60 ps-3">
+          <ThreadGroupFilingRow />
+        </div>
+      ) : null}
+    </SettingsRow>
+  );
+}
+
+function ThreadGroupFilingRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  return (
+    <SettingsRow
+      serverScoped
+      {...searchableSetting("thread-group-filing")}
+      settingKeys={["threadGroupFilingEnabled"]}
+      description={gt`File a thread you start into the group that fits it, among the groups your thread title instructions name.`}
+      control={
+        <ScopedSwitch
+          settingKeys={["threadGroupFilingEnabled"]}
+          checked={settings.threadGroupFilingEnabled}
+          onCheckedChange={(checked) =>
+            updateSettings({ threadGroupFilingEnabled: Boolean(checked) })
+          }
+          aria-label={gt`File new threads into groups`}
+        />
+      }
     />
   );
 }

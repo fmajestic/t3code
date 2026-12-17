@@ -3,6 +3,7 @@ import { isAttachmentOnlyBootstrapPrompt } from "@t3tools/shared/composerContext
 import {
   CommandId,
   type ChatAttachment,
+  isListedThreadLineage,
   type MessageId,
   type OrchestrationV2AppThread,
   type OrchestrationV2ConversationMessage,
@@ -251,7 +252,12 @@ const make = Effect.gen(function* () {
       const groups =
         input.kind.type === "initial" &&
         serverSettingsValue.threadGroupsEnabled &&
+        serverSettingsValue.threadGroupFilingEnabled &&
         !projection.thread.group &&
+        // A fork, a side chat or a thread an agent launched takes its group from what made it.
+        projection.thread.createdBy === "user" &&
+        projection.thread.lineage.parentThreadId === null &&
+        isListedThreadLineage(projection.thread.lineage) &&
         instructions.trim().length > 0
           ? yield* groupsNamedIn(instructions)
           : [];

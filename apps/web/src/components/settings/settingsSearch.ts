@@ -591,6 +591,15 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "thread-group-filing",
+    title: msg("File new threads into groups"),
+    to: "/settings/labs",
+    // Shown inside the Thread groups row only while it is on, so search lands on the parent.
+    targetId: "thread-groups",
+    scope: "environment-defaults",
+    searchTerms: [msg("thread groups automatic organize title instructions sort assign")],
+  },
+  {
     id: "thread-group-tint",
     title: msg("Group color background"),
     to: "/settings/labs",

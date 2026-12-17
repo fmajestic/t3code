@@ -109,6 +109,7 @@ function createThread(input: {
   readonly command: string;
   readonly thread: string;
   readonly worktreePath?: string;
+  readonly launchedByAgent?: boolean;
 }) {
   return Effect.gen(function* () {
     const threads = yield* ThreadManagement.ThreadManagementService;
@@ -124,8 +125,8 @@ function createThread(input: {
       interactionMode: "default",
       branch: null,
       worktreePath: input.worktreePath ?? null,
-      createdBy: "user",
-      creationSource: "web",
+      createdBy: input.launchedByAgent ? "agent" : "user",
+      creationSource: input.launchedByAgent ? "mcp" : "web",
     });
     return threadId;
   });
@@ -648,7 +649,7 @@ describe("ThreadTitleRegenerationService", () => {
   );
 
   it.effect(
-    "files a new thread into the group the title model picks, among those the instructions name",
+    "files only a thread the user started bare into the group the title model picks, among those the instructions name",
     () =>
       Effect.gen(function* () {
         const harness = makeHarness({
@@ -669,8 +670,12 @@ describe("ThreadTitleRegenerationService", () => {
               threadId,
               group,
             });
-          const titleNew = Effect.fn(function* (name: string) {
-            const threadId = yield* createThread({ command: `${name}:create`, thread: name });
+          const titleNew = Effect.fn(function* (name: string, launchedByAgent = false) {
+            const threadId = yield* createThread({
+              command: `${name}:create`,
+              thread: name,
+              launchedByAgent,
+            });
             yield* dispatchUserMessage({
               command: `${name}:message`,
               threadId,
@@ -710,6 +715,35 @@ describe("ThreadTitleRegenerationService", () => {
           assert.isUndefined(harness.generateThreadTitle.mock.calls[1]?.[0]?.groups);
           const kept = yield* threads.getThreadProjection(placed.threadId);
           assert.equal(kept.thread.group?.id, "group-release");
+
+          const { forkThreadId: sideChatId } = yield* forkSeededSource("thread:group:side", true);
+          yield* dispatchUserMessage({
+            command: "thread:group:side:message",
+            threadId: sideChatId,
+            text: "Fix the API",
+          });
+          yield* titleRegeneration.execute({
+            threadId: sideChatId,
+            requestId: yield* armRegeneration({
+              command: "thread:group:side:title",
+              threadId: sideChatId,
+            }),
+            kind: {
+              type: "initial",
+              messageId: MessageId.make("thread:group:side:message:message"),
+            },
+          });
+          assert.isUndefined(harness.generateThreadTitle.mock.calls[2]?.[0]?.groups);
+          const sideChat = yield* threads.getThreadProjection(sideChatId);
+          assert.isUndefined(sideChat.thread.group);
+
+          const launched = yield* titleNew("thread:group:launched", true);
+          yield* titleRegeneration.execute({
+            threadId: launched.threadId,
+            requestId: launched.requestId,
+            kind: { type: "initial", messageId: launched.messageId },
+          });
+          assert.isUndefined(harness.generateThreadTitle.mock.calls[3]?.[0]?.groups);
         }).pipe(Effect.provide(harness.layer));
       }),
   );
