@@ -612,6 +612,26 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
         Effect.sync(() => void joins++),
       );
       assert.equal(joins, 1);
+      // A side chat's launch joins the group of the thread the side chat belongs to.
+      const asSideChat: typeof threads = {
+        ...threads,
+        getThreadShell: (threadId) =>
+          threads.getThreadShell(threadId).pipe(
+            Effect.map((shell) =>
+              shell && threadId === first
+                ? {
+                    ...shell,
+                    lineage: { ...shell.lineage, parentThreadId: parent, sideChat: true },
+                  }
+                : shell,
+            ),
+          ),
+      };
+      let fromSideChat: ThreadGroup | undefined;
+      yield* SpawnGroup.groupSpawnedThread(agent(true), asSideChat, first, (joined) =>
+        Effect.sync(() => void (fromSideChat = joined)),
+      );
+      assert.deepEqual(fromSideChat, yield* groupOf(parent));
       // A machine that cannot group the new thread leaves an ungrouped parent ungrouped.
       yield* setGroup(parent, null);
       yield* SpawnGroup.groupSpawnedThread(
