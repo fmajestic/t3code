@@ -4490,6 +4490,7 @@
   ],
   "5d32a2f2dc3fa825": "Use default",
   "9166fb07e13f1ba7": "When you return",
+  "7f9dc3a157f7d428": "Offered when you return",
   "6df173423afc9e8e": "Before the cache expires (beta)",
   "1606ea78606fccb5": "Never",
   "173fdc5b4643db9d": "Not installed on this machine.",
@@ -4637,6 +4638,8 @@
   "064af21492c230de": "Could not send your answer. Try again.",
   "efae3b7c2acd13c8": "Preview cancelled.",
   "3e707505cd7d6d4c": "Streaming file previews are unavailable in this runtime.",
+  "84c3a07243a840fc": "Context summarized",
+  "6c191973d9d84b71": "Forked while a turn was running",
   "f2fb5b61a63f3149": "Accepted",
   "883d489d2c10e9c0": ["Accepted for ", ["machine"]],
   "9438f05ee269d191": "Declined",
@@ -4855,6 +4858,8 @@
   ],
   "fdd298e5952bda51": "Answer the question to edit queued messages",
   "84207cfdd492fd97": "Context, no code",
+  "7caf17bbe6f88914": ["+", ["tokens"], " context"],
+  "638f1fbabbb5e357": ["context reset to ", ["tokens"]],
   "ea21c65daf87e2cb": "Enter a name for this view.",
   "e904762129dd1de6": ["Use ", ["max"], " characters or fewer."],
   "171d2bd28d10fcc1": "A view with this name already exists.",
@@ -7956,7 +7961,13 @@
   "82aeb2358dc16045": ["Waiting on ", ["groups"]],
   "1bd9dfcadea4c554": ["Running ", ["groups"]],
   "5caab9cd43475707": ["Waiting on you · ", ["kind"]],
-  "ece450a743ee54dc": ["Waiting on you · ", { "i": 1, "v": "v" }],
+  "ece450a743ee54dc": [
+    "Waiting on you · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3e1325a7c4923f84": "Needs you",
   "94d9357656f20c22": ["Waiting on you · ", ["tasks"]],
   "d0a56145cb89b208": "Waiting on a subagent",
@@ -8231,9 +8242,19 @@
   "08a665e9d68c0120": "Could not connect to live transcription.",
   "e5dd1bc7e06d05c5": "Could not send microphone audio.",
   "2aa7bc5b038bc9b2": "Could not finish live transcription.",
+  "be4156369187695c": ["Compacting ", ["tokens"], " tokens"],
   "35bce3e0c031e2f9": "Context compaction failed",
   "e6f8df86f9a695b1": "Context compaction stopped",
-  "652d49a870f94e28": ["Context compacted ", ["before"], " → ", ["after"], " tokens"],
+  "e3f5b65043ce99b6": [
+    "Context compacted: ",
+    ["before"],
+    " → ",
+    ["after"],
+    " tokens in ",
+    ["duration"]
+  ],
+  "39ab79f10d46f17a": ["Context compacted: ", ["before"], " → ", ["after"], " tokens"],
+  "ec491ebf8e773f8f": ["Context compacted in ", ["duration"]],
   "16c02d4e869171fd": "Context compacted",
   "5ef0f0c490befdec": ["Declined · ", ["label"]],
   "dd7a0e610bf902ea": ["Stopped · ", ["label"]],
@@ -10521,6 +10542,7 @@
   "185e40f146327a75": "Saving image…",
   "4a9289e77a1b2b26": "Opening share sheet…",
   "e08b80d1dd34d864": "Failed to load refs.",
+  "68a11685e4cb7dc4": "This connection cannot browse host files.",
   "ee22957b5fbb641a": "This connection cannot search host files.",
   "7ecfc36e54bf413d": "That message already started. Your edit is back in the composer.",
   "0bb45e49433354bd": "That message already started, so the edit was discarded.",
@@ -12595,7 +12617,7 @@
   "2d70e3b344c65591": "The conversation couldn't be displayed",
   "3931dd33281646aa": "Starting the task…",
   "1e4799a24780496c": "Copy prompt link",
-  "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " tokens"],
+  "f7505831b979f838": [["title"], ": ", ["before"], " → ", ["after"], " tokens"],
   "a2195e7a986c1341": "Pending",
   "c2cd1abeed1da46d": "Context compaction",
   "c37f986818531665": "Edit pending message",
@@ -12616,6 +12638,9 @@
   "ea335a9d9bd63e36": ["Automation: ", ["summary"]],
   "1594d4e86e1d316e": "Double tap to hide the prompt.",
   "11758500a6495dbb": "Double tap to show the prompt.",
+  "ff13388f8d0f026d": ["Couldn't load the summary: ", ["error"]],
+  "1ec81482d87cbdef": "The summary is no longer available.",
+  "ab6112af4506393d": "Loading summary…",
   "bb39394924cd6ba0": "Couldn't load work. Tap to retry.",
   "30bc625b0f991ee2": [["label"], " (unavailable)"],
   "513d92d3dc60aff7": "Context unavailable",
@@ -13453,7 +13478,14 @@
   "9f93cd2411723c4a": "Long-press a thread. Choose More → Add to group, or More → Group if already grouped. Forks and agent-started threads join automatically. Subagents stay separate.",
   "3842b7c563d94e76": "Long-press a thread. Under More (then Organize if shown), choose Add to group or Move to group. Forks and agent-started threads join automatically. Subagents stay separate.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " thread"], "other": [["shown"], " threads"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " thread"],
+        "other": [["shown"], " threads"]
+      }
+    ]
   ],
   "5ca008b1629ffacb": ["Pull requests: ", ["count"]],
   "3e9a8eef15d24479": "Shows the group's threads.",

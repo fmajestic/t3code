@@ -4550,6 +4550,7 @@
   ],
   "5d32a2f2dc3fa825": "Standard verwenden",
   "9166fb07e13f1ba7": "Wenn du zurückkommst",
+  "7f9dc3a157f7d428": "Offered when you return",
   "6df173423afc9e8e": "Bevor der Cache abläuft (Beta)",
   "1606ea78606fccb5": "Nie",
   "173fdc5b4643db9d": "Auf diesem Rechner nicht installiert.",
@@ -4703,6 +4704,8 @@
   "064af21492c230de": "Deine Antwort konnte nicht gesendet werden. Versuche es erneut.",
   "efae3b7c2acd13c8": "Vorschau abgebrochen.",
   "3e707505cd7d6d4c": "Streamende Dateivorschauen sind in dieser Laufzeitumgebung nicht verfügbar.",
+  "84c3a07243a840fc": "Context summarized",
+  "6c191973d9d84b71": "Forked while a turn was running",
   "f2fb5b61a63f3149": "Angenommen",
   "883d489d2c10e9c0": ["Für ", ["machine"], " angenommen"],
   "9438f05ee269d191": "Abgelehnt",
@@ -4933,6 +4936,8 @@
   ],
   "fdd298e5952bda51": "Beantworte die Frage, um Nachrichten in der Warteschlange zu bearbeiten",
   "84207cfdd492fd97": "Kontext, kein Code",
+  "7caf17bbe6f88914": ["+", ["tokens"], " context"],
+  "638f1fbabbb5e357": ["context reset to ", ["tokens"]],
   "ea21c65daf87e2cb": "Gib einen Namen für diese Ansicht ein.",
   "e904762129dd1de6": ["Verwende höchstens ", ["max"], " Zeichen."],
   "171d2bd28d10fcc1": "Eine Ansicht mit diesem Namen existiert bereits.",
@@ -8125,7 +8130,13 @@
   "82aeb2358dc16045": ["Wartet auf ", ["groups"]],
   "1bd9dfcadea4c554": ["Führt ", ["groups"], " aus"],
   "5caab9cd43475707": ["Wartet auf dich · ", ["kind"]],
-  "ece450a743ee54dc": ["Wartet auf dich · ", { "i": 1, "v": "v" }],
+  "ece450a743ee54dc": [
+    "Wartet auf dich · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3e1325a7c4923f84": "Braucht dich",
   "94d9357656f20c22": ["Wartet auf dich · ", ["tasks"]],
   "d0a56145cb89b208": "Wartet auf einen Subagenten",
@@ -8414,9 +8425,19 @@
   "08a665e9d68c0120": "Verbindung zur Live-Transkription fehlgeschlagen.",
   "e5dd1bc7e06d05c5": "Mikrofonaudio konnte nicht gesendet werden.",
   "2aa7bc5b038bc9b2": "Die Live-Transkription konnte nicht abgeschlossen werden.",
+  "be4156369187695c": ["Compacting ", ["tokens"], " tokens"],
   "35bce3e0c031e2f9": "Komprimieren des Kontexts fehlgeschlagen",
   "e6f8df86f9a695b1": "Komprimieren des Kontexts gestoppt",
-  "652d49a870f94e28": ["Kontext komprimiert: ", ["before"], " → ", ["after"], " Tokens"],
+  "e3f5b65043ce99b6": [
+    "Context compacted: ",
+    ["before"],
+    " → ",
+    ["after"],
+    " tokens in ",
+    ["duration"]
+  ],
+  "39ab79f10d46f17a": ["Context compacted: ", ["before"], " → ", ["after"], " tokens"],
+  "ec491ebf8e773f8f": ["Context compacted in ", ["duration"]],
   "16c02d4e869171fd": "Kontext komprimiert",
   "5ef0f0c490befdec": ["Abgelehnt · ", ["label"]],
   "dd7a0e610bf902ea": ["Gestoppt · ", ["label"]],
@@ -10749,6 +10770,7 @@
   "185e40f146327a75": "Bild wird gespeichert…",
   "4a9289e77a1b2b26": "Teilen-Menü wird geöffnet…",
   "e08b80d1dd34d864": "Refs konnten nicht geladen werden.",
+  "68a11685e4cb7dc4": "This connection cannot browse host files.",
   "ee22957b5fbb641a": "Diese Verbindung kann keine Host-Dateien durchsuchen.",
   "7ecfc36e54bf413d": "Diese Nachricht wurde bereits gestartet. Deine Bearbeitung ist wieder im Eingabefeld.",
   "0bb45e49433354bd": "Diese Nachricht wurde bereits gestartet, daher wurde die Bearbeitung verworfen.",
@@ -12847,7 +12869,7 @@
   "2d70e3b344c65591": "Die Unterhaltung konnte nicht angezeigt werden",
   "3931dd33281646aa": "Aufgabe wird gestartet…",
   "1e4799a24780496c": "Prompt-Link kopieren",
-  "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " Tokens"],
+  "f7505831b979f838": [["title"], ": ", ["before"], " → ", ["after"], " tokens"],
   "a2195e7a986c1341": "Ausstehend",
   "c2cd1abeed1da46d": "Kontextkomprimierung",
   "c37f986818531665": "Ausstehende Nachricht bearbeiten",
@@ -12868,6 +12890,9 @@
   "ea335a9d9bd63e36": ["Automatisierung: ", ["summary"]],
   "1594d4e86e1d316e": "Doppeltippen, um den Prompt auszublenden.",
   "11758500a6495dbb": "Doppeltippen, um den Prompt anzuzeigen.",
+  "ff13388f8d0f026d": ["Couldn't load the summary: ", ["error"]],
+  "1ec81482d87cbdef": "The summary is no longer available.",
+  "ab6112af4506393d": "Loading summary…",
   "bb39394924cd6ba0": "Arbeit konnte nicht geladen werden. Tippe, um es erneut zu versuchen.",
   "30bc625b0f991ee2": [["label"], " (nicht verfügbar)"],
   "513d92d3dc60aff7": "Kontext nicht verfügbar",
@@ -13715,7 +13740,14 @@
   "9f93cd2411723c4a": "Halte einen Thread gedrückt. Wähle „Mehr“ → „Zu Gruppe hinzufügen“ oder bei gruppierten Threads „Mehr“ → „Gruppe“. Forks und vom Agenten gestartete Threads kommen automatisch dazu. Subagenten bleiben getrennt.",
   "3842b7c563d94e76": "Halte einen Thread gedrückt. Wähle unter „Mehr“ (ggf. „Organisieren“) „Zu Gruppe hinzufügen“ oder „In Gruppe verschieben“. Forks und vom Agenten gestartete Threads kommen automatisch dazu. Subagenten bleiben getrennt.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " Thread"], "other": [["shown"], " Threads"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " Thread"],
+        "other": [["shown"], " Threads"]
+      }
+    ]
   ],
   "5ca008b1629ffacb": ["Pull Requests: ", ["count"]],
   "3e9a8eef15d24479": "Zeigt die Threads der Gruppe.",

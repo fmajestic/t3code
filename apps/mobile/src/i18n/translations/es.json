@@ -4570,6 +4570,7 @@
   ],
   "5d32a2f2dc3fa825": "Usar valor predeterminado",
   "9166fb07e13f1ba7": "Cuando vuelvas",
+  "7f9dc3a157f7d428": "Offered when you return",
   "6df173423afc9e8e": "Antes de que caduque la caché (beta)",
   "1606ea78606fccb5": "Nunca",
   "173fdc5b4643db9d": "No está instalado en esta máquina.",
@@ -4717,6 +4718,8 @@
   "064af21492c230de": "No se pudo enviar tu respuesta. Inténtalo de nuevo.",
   "efae3b7c2acd13c8": "Vista previa cancelada.",
   "3e707505cd7d6d4c": "Las vistas previas de archivos en streaming no están disponibles en este entorno de ejecución.",
+  "84c3a07243a840fc": "Context summarized",
+  "6c191973d9d84b71": "Forked while a turn was running",
   "f2fb5b61a63f3149": "Aceptado",
   "883d489d2c10e9c0": ["Aceptado para ", ["machine"]],
   "9438f05ee269d191": "Rechazado",
@@ -4951,6 +4954,8 @@
   ],
   "fdd298e5952bda51": "Responde a la pregunta para editar los mensajes en cola",
   "84207cfdd492fd97": "Contexto, sin código",
+  "7caf17bbe6f88914": ["+", ["tokens"], " context"],
+  "638f1fbabbb5e357": ["context reset to ", ["tokens"]],
   "ea21c65daf87e2cb": "Escribe un nombre para esta vista.",
   "e904762129dd1de6": ["Usa ", ["max"], " caracteres como máximo."],
   "171d2bd28d10fcc1": "Ya existe una vista con este nombre.",
@@ -8107,7 +8112,13 @@
   "82aeb2358dc16045": ["Esperando a ", ["groups"]],
   "1bd9dfcadea4c554": ["Ejecutando ", ["groups"]],
   "5caab9cd43475707": ["Esperándote · ", ["kind"]],
-  "ece450a743ee54dc": ["Esperándote · ", { "i": 1, "v": "v" }],
+  "ece450a743ee54dc": [
+    "Esperándote · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3e1325a7c4923f84": "Te necesita",
   "94d9357656f20c22": ["Esperándote · ", ["tasks"]],
   "d0a56145cb89b208": "Esperando a un subagente",
@@ -8400,9 +8411,19 @@
   "08a665e9d68c0120": "No se pudo conectar con la transcripción en directo.",
   "e5dd1bc7e06d05c5": "No se pudo enviar el audio del micrófono.",
   "2aa7bc5b038bc9b2": "No se pudo terminar la transcripción en directo.",
+  "be4156369187695c": ["Compacting ", ["tokens"], " tokens"],
   "35bce3e0c031e2f9": "Falló la compactación del contexto",
   "e6f8df86f9a695b1": "Se detuvo la compactación del contexto",
-  "652d49a870f94e28": ["Contexto compactado de ", ["before"], " → ", ["after"], " tokens"],
+  "e3f5b65043ce99b6": [
+    "Context compacted: ",
+    ["before"],
+    " → ",
+    ["after"],
+    " tokens in ",
+    ["duration"]
+  ],
+  "39ab79f10d46f17a": ["Context compacted: ", ["before"], " → ", ["after"], " tokens"],
+  "ec491ebf8e773f8f": ["Context compacted in ", ["duration"]],
   "16c02d4e869171fd": "Contexto compactado",
   "5ef0f0c490befdec": ["Rechazado · ", ["label"]],
   "dd7a0e610bf902ea": ["Detenido · ", ["label"]],
@@ -10717,6 +10738,7 @@
   "185e40f146327a75": "Guardando imagen…",
   "4a9289e77a1b2b26": "Abriendo la hoja para compartir…",
   "e08b80d1dd34d864": "No se pudieron cargar las refs.",
+  "68a11685e4cb7dc4": "This connection cannot browse host files.",
   "ee22957b5fbb641a": "Esta conexión no puede buscar archivos del host.",
   "7ecfc36e54bf413d": "Ese mensaje ya empezó. Tu edición ha vuelto al cuadro de mensaje.",
   "0bb45e49433354bd": "Ese mensaje ya empezó, así que se descartó la edición.",
@@ -12803,7 +12825,7 @@
   "2d70e3b344c65591": "No se pudo mostrar la conversación",
   "3931dd33281646aa": "Iniciando la tarea…",
   "1e4799a24780496c": "Copiar enlace del prompt",
-  "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " tokens"],
+  "f7505831b979f838": [["title"], ": ", ["before"], " → ", ["after"], " tokens"],
   "a2195e7a986c1341": "Pendiente",
   "c2cd1abeed1da46d": "Compactación del contexto",
   "c37f986818531665": "Editar mensaje pendiente",
@@ -12824,6 +12846,9 @@
   "ea335a9d9bd63e36": ["Automatización: ", ["summary"]],
   "1594d4e86e1d316e": "Toca dos veces para ocultar el prompt.",
   "11758500a6495dbb": "Toca dos veces para mostrar el prompt.",
+  "ff13388f8d0f026d": ["Couldn't load the summary: ", ["error"]],
+  "1ec81482d87cbdef": "The summary is no longer available.",
+  "ab6112af4506393d": "Loading summary…",
   "bb39394924cd6ba0": "No se pudo cargar el trabajo. Toca para reintentar.",
   "30bc625b0f991ee2": [["label"], " (no disponible)"],
   "513d92d3dc60aff7": "Contexto no disponible",
@@ -13674,7 +13699,14 @@
   "9f93cd2411723c4a": "Mantén pulsado un hilo. Elige «Más» → «Añadir al grupo» o, si ya está agrupado, «Más» → «Grupo». Las bifurcaciones y los hilos iniciados por el agente se añaden automáticamente. Los subagentes quedan aparte.",
   "3842b7c563d94e76": "Mantén pulsado un hilo. En «Más» y luego «Organizar» si aparece, elige «Añadir al grupo» o «Mover al grupo». Las bifurcaciones y los hilos iniciados por el agente se añaden automáticamente. Los subagentes quedan aparte.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " hilo"], "other": [["shown"], " hilos"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " hilo"],
+        "other": [["shown"], " hilos"]
+      }
+    ]
   ],
   "5ca008b1629ffacb": ["Pull requests: ", ["count"]],
   "3e9a8eef15d24479": "Muestra los hilos del grupo.",

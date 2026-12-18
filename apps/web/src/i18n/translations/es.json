@@ -67,6 +67,7 @@
   ],
   "5d32a2f2dc3fa825": "Usar valor predeterminado",
   "9166fb07e13f1ba7": "Cuando vuelvas",
+  "7f9dc3a157f7d428": "Offered when you return",
   "6df173423afc9e8e": "Antes de que caduque la caché (beta)",
   "1606ea78606fccb5": "Nunca",
   "173fdc5b4643db9d": "No está instalado en esta máquina.",
@@ -216,6 +217,8 @@
   "d07e2b7e8fb4477a": "No se pudo cargar el archivo. Vuelve a conectarte e inténtalo de nuevo.",
   "efae3b7c2acd13c8": "Vista previa cancelada.",
   "3e707505cd7d6d4c": "Las vistas previas de archivos en streaming no están disponibles en este entorno de ejecución.",
+  "84c3a07243a840fc": "Context summarized",
+  "6c191973d9d84b71": "Forked while a turn was running",
   "f2fb5b61a63f3149": "Aceptado",
   "883d489d2c10e9c0": ["Aceptado para ", ["machine"]],
   "9438f05ee269d191": "Rechazado",
@@ -461,6 +464,8 @@
       }
     ]
   ],
+  "7caf17bbe6f88914": ["+", ["tokens"], " context"],
+  "638f1fbabbb5e357": ["context reset to ", ["tokens"]],
   "ea21c65daf87e2cb": "Escribe un nombre para esta vista.",
   "e904762129dd1de6": ["Usa ", ["max"], " caracteres como máximo."],
   "171d2bd28d10fcc1": "Ya existe una vista con este nombre.",
@@ -3930,10 +3935,20 @@
   "08a665e9d68c0120": "No se pudo conectar con la transcripción en directo.",
   "e5dd1bc7e06d05c5": "No se pudo enviar el audio del micrófono.",
   "2aa7bc5b038bc9b2": "No se pudo terminar la transcripción en directo.",
+  "be4156369187695c": ["Compacting ", ["tokens"], " tokens"],
   "35bce3e0c031e2f9": "Falló la compactación del contexto",
   "e6f8df86f9a695b1": "Se detuvo la compactación del contexto",
+  "e3f5b65043ce99b6": [
+    "Context compacted: ",
+    ["before"],
+    " → ",
+    ["after"],
+    " tokens in ",
+    ["duration"]
+  ],
+  "39ab79f10d46f17a": ["Context compacted: ", ["before"], " → ", ["after"], " tokens"],
+  "ec491ebf8e773f8f": ["Context compacted in ", ["duration"]],
   "9993eae2878cea04": "Compactando el contexto",
-  "652d49a870f94e28": ["Contexto compactado de ", ["before"], " → ", ["after"], " tokens"],
   "16c02d4e869171fd": "Contexto compactado",
   "5ef0f0c490befdec": ["Rechazado · ", ["label"]],
   "dd7a0e610bf902ea": ["Detenido · ", ["label"]],
@@ -6235,6 +6250,7 @@
   "62c207851d05f9f0": [["time"], ", ", ["date"]],
   "c93553a31cf568c7": ["ayer a las ", ["time"]],
   "268dae0b09025f0b": ["mañana a las ", ["time"]],
+  "085e0db5fc0c4da3": [["weekday"], " at ", ["time"]],
   "8f8ba5038bf094fa": [["count"], " s"],
   "a97d902d2ae15d65": [["count"], " min"],
   "0cb3ef0a31d378bd": [["count"], " h"],
@@ -6449,6 +6465,10 @@
   "9cf217639b7829ef": "Mostrar u ocultar la barra lateral principal",
   "5a5871ff4f304d82": ["Mostrar u ocultar la barra lateral principal (", ["shortcut"], ")"],
   "3d57efc5e941cd4b": "Hilos",
+  "619b1966e2cba655": "Contour",
+  "379388da1918c961": "Ridge",
+  "f270b2cf6151bbad": "Sunrise",
+  "698e3ef859a1207e": "Halftone",
   "9ca05b5fe661652d": "Buscar refs...",
   "ed84bc1fcb047d58": "Iniciar el worktree desde el remoto",
   "abe09be0859888d6": "actual",
@@ -6677,10 +6697,12 @@
   "3ec25100b0f3be83": "Hilos recientes",
   "44f7c61f6dae5296": "Buscar comandos, proyectos e hilos...",
   "12e3af154119250d": "Introduce la ruta del proyecto (p. ej., ~/projects/my-app)",
+  "b51a0865125df7f8": ["Search ", ["noun"], "..."],
   "01130a32d8feeee2": "Buscar...",
   "775104da56d9c000": "Introduce la ruta (p. ej., ~/projects/my-app)",
   "68c3690b2351b448": "Introduce la URL de clonación de Git",
   "5b6e3b63f0dad1df": ["Introduce el repositorio de ", ["source"], " (", ["hint"], ")"],
+  "65bc5f24f3a4c466": "projects",
   "f24a9891c7178b0b": "Cambiar tema",
   "aecd9dc9516169d2": "Selector de archivos",
   "864582083b8105a8": "Buscar en el contenido del proyecto",
@@ -6785,6 +6807,8 @@
   "769c0da063acca07": "Pulsa Enter para crear esta carpeta y añadirla como proyecto.",
   "265b5694c307f960": "Buscando en los mensajes de los hilos…",
   "e51036642a853dac": "No se pudo buscar en los mensajes de los hilos.",
+  "84ca095d71f2a55b": ["No matching ", ["noun"], "."],
+  "36be6b789a530a3d": "No matches.",
   "1fe6afb5ec4534b7": "Configuración necesaria",
   "f94fbc833a41a38e": [
     "Nuevo hilo en",
@@ -6826,6 +6850,13 @@
   "f844c41fac2d339c": "Actual",
   "69154433587763c0": "No hay acciones que coincidan.",
   "90c3a382ecefa0ce": "No hay comandos, proyectos ni hilos que coincidan.",
+  "04ba5649a789b4fb": [
+    "Search everything with ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "0462710704f77d56": "Sistema",
   "4aba6b8ab9dc0484": "Claro",
   "cfa1cbe98de1978a": "Oscuro",
@@ -6841,7 +6872,7 @@
   "6443f220f6574402": ["Vista previa de ", ["path"]],
   "32fc3d65c651252d": "Confirmar acción",
   "ba27d9c3929e12cb": "Esta acción requiere tu confirmación.",
-  "e74139c17fab1fa1": "Confirmar",
+  "423bf0fb5c489b8d": "Confirm",
   "4e1e3ca19a39d805": ["Nuevo dispositivo conectado a ", ["environmentLabel"]],
   "eafabd7f251f7a5b": [
     "Nuevo dispositivo conectado a ",
@@ -7726,6 +7757,9 @@
   "cdf3e0b86fa4f6c9": ["Mantén pulsado ", ["shortcut"], " o púlsalo dos veces para salir"],
   "d71dae2d1974f886": ["Pulsa ", ["shortcut"], " otra vez para salir"],
   "95edd468c7119d8f": "No se pudo volver a abrir la vista",
+  "c9241bd655bbdf2f": "Text model retired",
+  "1a3d1b45b5520daf": [["model"], " is no longer offered, so a fallback is used."],
+  "d253b9898166cedc": "Change",
   "158a785cabe10dda": "Panel de trabajo",
   "bd64f274f3a7c225": "Las vistas previas del navegador solo están disponibles en la app de escritorio de T3 Code.",
   "0391227db64b87f9": "Las terminales solo están disponibles desde un hilo de proyecto.",
@@ -8400,7 +8434,11 @@
           [
             "term",
             "select",
-            { "cr": "solicitud de cambios", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "solicitud de cambios",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -8409,7 +8447,11 @@
           [
             "term",
             "select",
-            { "cr": "solicitudes de cambios", "mr": "merge requests", "other": "pull requests" }
+            {
+              "cr": "solicitudes de cambios",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
           ]
         ]
       }
@@ -8433,7 +8475,7 @@
   "42d7784a59c6d9ed": "No se pudo cerrar el pegado interrumpido",
   "91036859cbc457cc": "Se interrumpió el pegado en la terminal. Vuelve a pegar cuando la terminal esté lista.",
   "75ec6d7388a5eaff": "No se pudo mover el cursor",
-  "7c2614aa89993513": "No se pudo eliminar la entrada de la terminal",
+  "58b5c752f83164c5": "Failed to send terminal input",
   "34451a5ac32cc390": "No se pudo borrar la terminal",
   "1282bdb6f825543b": "Este navegador no puede abrir enlaces.",
   "c6605c20bec259fd": "No se puede abrir el enlace",
@@ -8578,16 +8620,27 @@
   "da7dbb06eb0521bc": "Actualizado",
   "1d45e88138b4a837": "Actualización lista para descargar",
   "f44a122983fb1952": "Actualización lista para instalar",
-  "3ac5c5f3a546423a": [
-    "¿Instalar la actualización ",
-    ["version"],
-    " y reiniciar T3 Code?\n\nSe interrumpirán las tareas en curso. Asegúrate de estar listo antes de continuar."
+  "c052b8efff766c26": "They continue on their own after the restart.",
+  "eecb36252b20bc01": "They won't continue after the restart. Settings › Maintenance › Continue threads after restarts.",
+  "7da308b74f934787": [
+    ["continuing"],
+    " of ",
+    ["total"],
+    " continue on their own after the restart, as their projects are set."
   ],
-  "3675d866837f3ca0": "¿Instalar la actualización y reiniciar T3 Code?\n\nSe interrumpirán las tareas en curso. Asegúrate de estar listo antes de continuar.",
+  "e2842f50e90261be": ["Restart T3 Code to install the update?\n", ["version"]],
+  "1496f1647e2e5a06": "Restart T3 Code to install the update?",
+  "4ff44d9cc0fccc55": "Interrupts 1 thread at work",
+  "453df6d109c16ed6": ["Interrupts ", ["count"], " threads at work"],
+  "9118a1dabe5abc21": "Also stops 1 thread waiting on you",
+  "80835915d9ff5e48": ["Also stops ", ["count"], " threads waiting on you"],
+  "9f7e11e10f43ec0f": "Restart",
+  "7e34bf5999104b94": "Interrupt and restart?",
   "592fa6b64e637926": "Las actualizaciones automáticas no están disponibles en esta compilación.",
   "21f3082feec7a4a3": "Actualizaciones no disponibles",
   "785d723afe13e35d": "Buscar actualizaciones",
   "f1db4339a19ab6c7": "No se pueden abrir las notas de la versión",
+  "aa264075d0c61643": "Update built",
   "bb8efb117b692fd9": "Actualización descargada",
   "cfd874b32f0c1855": "Más información",
   "9592253e7bd2bc04": "Reinicia la app desde el botón de actualización para instalarla.",
@@ -9219,6 +9272,7 @@
   "c318521a16601632": "No se puede acceder a este entorno ahora. Inténtalo de nuevo cuando se vuelva a conectar.",
   "e08b80d1dd34d864": "No se pudieron cargar las refs.",
   "ee22957b5fbb641a": "Esta conexión no puede buscar archivos del host.",
+  "68a11685e4cb7dc4": "This connection cannot browse host files.",
   "41641060bcd240e1": ["La búsqueda está limitada a ", ["count"], " caracteres."],
   "78d84dfb70888176": "Falló la solicitud al entorno.",
   "aaef714545c093db": "Inicializando el repositorio",
@@ -9399,9 +9453,9 @@
   ],
   "011b1ef726fa9928": "Desplázate en cada parte para leerla entera.",
   "6c6e16b9488f8b91": "Desplázate para leerlo todo.",
-  "66d7c8b47243bc61": ["Ir a la respuesta citada: ", ["label"]],
+  "7d3c43798f14d794": ["Go to quoted message: ", ["label"]],
   "68022c0f55362724": ["Ir a la respuesta a la que contesta: ", ["label"]],
-  "f0dee97ffafeeb7d": ["Ver el texto citado del asistente: ", ["label"]],
+  "5f8092bd5b6d0be3": ["View cited text: ", ["label"]],
   "df82478034ae69c6": "Editar comentario de la cita",
   "5eeb203080dd342c": "Añadir comentario a la cita",
   "8203f2f0724e25c3": "Comentar el texto seleccionado",
@@ -9454,6 +9508,7 @@
   "9c1fd8d1616cfe23": "Vuelve a adjuntar los archivos interrumpidos o quítalos",
   "2221248c726b52db": "Selecciona al menos un modelo.",
   "971b21465081ce11": "Se enviará cuando esté listo",
+  "03dfedaf21867554": ["Continue with ", ["model"]],
   "80391d61ed9e0839": "Reanudar hilo",
   "c15fea239e040477": "Abrir el cuadro de mensaje para compactar y enviar",
   "6ed1f6ebea9e3f63": "Enviar mensaje",
@@ -10021,6 +10076,8 @@
   "40feda290b02e463": ["Lenguaje: ", ["language"]],
   "851e344cd1d660bb": "Desactivar ajuste de línea",
   "7680872380257a67": "Ajustar líneas",
+  "b108526e31622803": "Hide line numbers",
+  "cf271d08b413c01e": "Show line numbers",
   "7e1af7e45a4afe12": "Copiar código",
   "66b65f235fdd01aa": "Acciones del bloque de código",
   "c68470373c7ae380": "Ejecutar en la terminal",
@@ -10132,17 +10189,28 @@
   "06eaa31e4413f4f0": "Abrir el hilo principal",
   "54667f9a590bed16": "Cargar turnos anteriores",
   "95e434270986b514": "Cargando turnos anteriores…",
-  "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " tokens"],
   "be8f34b3eb795bd9": "No se pudo cargar el trabajo. Haz clic para reintentarlo.",
   "af6bc7ae73374c91": "Cargando el historial de trabajo",
   "015a485547489ae6": "Aún no hay mensajes",
   "70267e0b78c1df51": "Envía un mensaje para empezar la conversación.",
-  "8c2d81e40e6a8454": [
+  "e2fce7e1bb0384e4": [
     {
       "i": 1,
       "v": "v"
     },
+    " for",
     " ",
+    {
+      "t": "WorkingTimer",
+      "i": 2
+    }
+  ],
+  "da713fea0c53ffc7": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ": ",
     {
       "i": 2,
       "v": "v"
@@ -10157,8 +10225,8 @@
     },
     " tokens"
   ],
-  "1ef62b9636671aea": [
-    "Contexto compactado ",
+  "2b181009db0e3d77": [
+    "Context compacted: ",
     {
       "i": 1,
       "v": "v"
@@ -11116,14 +11184,17 @@
   ],
   "90e4f528f3f30fc2": "Trabajando...",
   "6f4b0e797341e214": "Configuración en segundo plano",
-  "e81927b01b8b505c": [
-    "Compactando durante ",
+  "3ff38b49fbabe315": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " for ",
     {
       "t": "WorkingTimer",
-      "i": 1
+      "i": 2
     }
   ],
-  "e9b38212eb281365": "Compactando…",
   "a78b9776c0784943": "Agente",
   "4a6f2a7f22f6edd4": "Esfuerzo",
   "2021121537d174f1": "Esfuerzo de razonamiento",
@@ -11322,8 +11393,6 @@
   "cc6576da11011395": "Carga los turnos anteriores y vuelve a hacer clic en la cita. Tu cita guardada no cambia.",
   "19eaab0f8c742cb5": "La respuesta citada no está disponible",
   "908cb49cd4195300": "Puede que se haya quitado. El texto seleccionado sigue guardado en tu cita.",
-  "93df0db4a795b0c2": "La cita no hace referencia a una respuesta del asistente",
-  "8b12cec191057d09": "El texto seleccionado sigue guardado en tu cita.",
   "0114626b2f60c7b9": ["Se compacta automáticamente hacia los ", ["tokens"], " tokens."],
   "6aa6204471bcf63b": "El contexto se compacta automáticamente cuando hace falta.",
   "599230b637e5b1a8": "Esperando al servidor para poder enviar los archivos adjuntos",
@@ -13626,7 +13695,17 @@
   "ec4bf0bce12d6b9c": "Vinculando...",
   "3e42814d5a07cf27": "Vincular",
   "2fa87a620c5db1e0": "Vincular pull request",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " quiere fusionar en ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " quiere fusionar en ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "No se pudo guardar el acceso de los mantenedores",
   "0132728080519974": [
     "No se pudo copiar el enlace de la ",
@@ -15283,7 +15362,14 @@
   "90084d8fffa782d8": "Vinculada por ti",
   "d7ed527e069220cf": "Creada desde este hilo",
   "8f6d43742110dd63": "Vinculada por el agente",
-  "a3d03da7c8b9912e": ["vinculada", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "vinculada",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Encontrada en la pila",
   "edd5611a96a67013": "Descartada",
   "3d6039f3e56f6448": "Esperando el estado del host",
@@ -15316,10 +15402,24 @@
   "5f029a6440de2840": "Elementos vinculados no disponibles",
   "f4c3f09d10b451b3": "El entorno del hilo no está disponible.",
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " vinculada"], "other": [["count"], " vinculadas"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " vinculada"],
+        "other": [["count"], " vinculadas"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " abierta"], "other": [["count"], " abiertas"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " abierta"],
+        "other": [["count"], " abiertas"]
+      }
+    ]
   ],
   "106c1bf3308a8c33": "Siguiendo: el agente se activa cuando terminan las comprobaciones, alguien comenta o la rama tiene conflictos",
   "15a560968264b0ed": "Abrir",
@@ -15836,6 +15936,7 @@
   "e1ade8e1d15f6e0d": "Ilustración de Nightly",
   "e37677a15b1dc4dc": "Ilustración de Dev",
   "83e9890e28774019": "Etiqueta de versión",
+  "89d614fbc3e1e681": "Beta artwork",
   "fa19d6dfe885a810": "Cómodo",
   "82489df317cb56f7": "Ancho",
   "238e97d628be7d44": "Completo",
@@ -15844,7 +15945,7 @@
   "355a2fee28a2a337": "Barras",
   "9d870d19f23c6721": "Solo los temas integrados muestran ilustración, así que este tema muestra la etiqueta de versión.",
   "054c67007b708d88": "Solo los temas integrados muestran ilustración.",
-  "ad0aa38ee9fe8b32": "Elige cómo se identifican los entornos Dev y Nightly.",
+  "766d68a0d3c99b09": "Choose how Dev, Nightly and Beta environments are identified.",
   "ae855c2abea26b43": "Muestra la ilustración de Dev o Nightly en la cabecera de la barra lateral.",
   "a995ac8a302b6845": "Colores y temas",
   "ae718f151c87307e": "Interfaz",
@@ -15877,6 +15978,8 @@
   "2d88cd7fbd517a40": "Restablecer las animaciones de paneles al valor predeterminado",
   "8e7e8ecec78893de": "Restablecer la identificación del entorno al valor predeterminado",
   "1c5bd1c48e01c189": "Identificación del entorno",
+  "bfcd394342354d01": "Choose the sidebar and send button artwork for Beta builds.",
+  "7e6a088ce75df741": "Reset Beta artwork to default",
   "505798f02721ab9f": "Mantén los controles de rama y worktree debajo del cuadro de mensaje después de que empiece un hilo.",
   "ce581268956c79c1": "Restablecer el contexto del cuadro de mensaje al valor predeterminado",
   "b5b841f1f227da08": "Mantener visible el contexto del cuadro de mensaje en los hilos activos",
@@ -16012,7 +16115,16 @@
   "e05df18a60c4310e": "Política compartida",
   "1a242d5421628927": "Controla si el trabajo en segundo plano puede ejecutarse cuando vence un intervalo suscrito.",
   "77fdf9a4e5c0285d": "Actualiza en segundo plano el estado de las ramas remotas.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "segundo", "other": "segundos" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "segundo",
+        "other": "segundos"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervalo de estado de los proveedores",
   "bae66b38e31db722": "Actualiza la disponibilidad, las versiones y el estado de autenticación de los proveedores. Las actualizaciones del catálogo de modelos siguen a las comprobaciones de actualización de proveedores.",
   "4105164e21ea3baf": "Monitor de energía del host",
@@ -17866,7 +17978,35 @@
       "c": "Más información"
     }
   ],
+  "d18d06b5e3761a4d": "This client has no Notification API.",
+  "03b014ba0b661380": [
+    ["outcome"],
+    " Permission: ",
+    ["permission"],
+    ". Window: ",
+    ["visibility"],
+    ", focused, so a thread alert would stay in the app instead."
+  ],
+  "1720f6d460643a39": [
+    ["outcome"],
+    " Permission: ",
+    ["permission"],
+    ". Window: ",
+    ["visibility"],
+    ", ",
+    ["focus"],
+    ", so a thread alert would show as a notification."
+  ],
+  "046d126328bb4cb3": "focused",
+  "d80d41056b06775f": "not focused",
+  "949a1fa50635b19b": "Test notification",
+  "26bdf8dc796c30fd": "Sent from Settings > General.",
+  "3587aef70acfffd5": "Sent; waiting for the system to show it.",
+  "a79ce5e6792f8d31": "Shown.",
+  "5962efced381af88": "The system refused it.",
+  "1f9191130cb77096": ["Could not create it: ", ["error"], "."],
   "b98758fde5f1896b": "Alertas del sistema cuando un hilo termina, falla o necesita una respuesta o aprobación. Se aplica a este dispositivo mientras T3 Code está abierto.",
+  "e9f3cd4ec666e2a4": "Sending in 5s…",
   "8f3543ce0f2efc8f": "Las notificaciones requieren un navegador compatible con HTTPS, o la app de escritorio. Solo sonido sigue disponible.",
   "ef17f1556922239b": "Las notificaciones no están disponibles en este navegador. Solo sonido sigue disponible.",
   "9ee6f063bf6f5ed6": "Permite las notificaciones en los ajustes del navegador o del sistema y vuelve a elegir esta opción. Solo sonido sigue disponible.",
@@ -19108,6 +19248,7 @@
   "3ef224a6d1edb064": "No se pudo buscar actualizaciones",
   "3bd99f4244a51051": "Falló la búsqueda de actualizaciones.",
   "a2574f8f3909bcee": "Descargar",
+  "da0535c420f55bed": "Building…",
   "4785cb44c3a35f8c": "Actualizado",
   "93a0de7f3ff8287b": "Buscar actualizaciones",
   "68898ceffcc969e0": "Actualización disponible.",
@@ -19149,6 +19290,7 @@
   "f969738f6417c716": "Posponer hasta que se restablezcan los límites",
   "d5110e041bd41b25": "Opciones de posponer",
   "ce4c1599719b5fd0": "Ajuste de línea",
+  "1fef721e1c427c37": "Code line numbers",
   "50ae4184e50fc9f0": "Contexto del cuadro de mensaje",
   "5b0e2687bc15a535": "Filas de hilos de la barra lateral",
   "7ab7e47220db2448": "Estado predeterminado de los archivos del diff",
@@ -19327,7 +19469,7 @@
   "41210f99adeeba78": "Pide un segundo clic en la acción de archivar antes de archivar un hilo.",
   "84f3d2cefc8d2a74": "Pregunta antes de eliminar un hilo y su historial de chat.",
   "ca169211b232a6c4": "Pregunta antes de cerrar terminales y detener sus procesos en ejecución.",
-  "3fc130f1e8170073": "El modo mantener también sale con dos pulsaciones rápidas.",
+  "b57ce183dc35ff5a": "Hold mode also quits on two quick presses. Off passes the shortcut to the app, such as the terminal.",
   "72c7fda6ae301e6d": "Con «Del sistema» se usa el idioma de tu navegador o sistema operativo.",
   "b9ebecdb8db71466": "Con «Del sistema» se usa el formato de hora de tu navegador o sistema operativo.",
   "148047f4b82dae84": "Copia el texto al portapapeles en cuanto lo seleccionas en el terminal, arrastrando o con doble o triple clic.",
@@ -19339,6 +19481,18 @@
   "8d4a851d370639e4": "Azul y naranja",
   "b1d7c1ea891b7db5": "Expandidos",
   "6dcf585837a9d861": "Contraídos",
+  "551869a6ada76ecc": {
+    "t": "span",
+    "i": 1,
+    "c": [
+      "No longer offered. ",
+      {
+        "i": 2,
+        "v": "v"
+      },
+      " is used instead."
+    ]
+  },
   "126a28a1ad4b2d57": "Conecta un entorno para elegir su modelo de generación de texto.",
   "5fe5a45199fa9c07": "No hay proveedores de generación de texto disponibles.",
   "99ceba64591c9257": "Ver diagnóstico",
@@ -20819,6 +20973,9 @@
   "59fc7da969abeb76": "Ajusta por defecto las líneas largas en los bloques de código, los diffs y las vistas previas de archivos.",
   "2f235e2cee4e0fa0": "Restablecer el ajuste de línea al valor predeterminado",
   "dd67785d7253cec3": "Ajustar las líneas del código, los diffs y las vistas previas de archivos por defecto",
+  "3ac21f635454c963": "Show line numbers in chat code blocks by default.",
+  "5de218be9b8f95ad": "Reset code line numbers to default",
+  "07815b757ea90790": "Show line numbers in code blocks by default",
   "34396a05933bcb3e": "Define por separado las fuentes del prompt, el código y la terminal en lugar de una sola fuente monoespaciada.",
   "932e49c46f8e0f81": "Fuentes separadas",
   "cad6c828ced1ad68": "Fuente monoespaciada",
@@ -21229,6 +21386,7 @@
   "a9c3ac6e1ee4a822": "esfuerzo de razonamiento pensamiento barras gráfico palabra etiqueta nivel cuadro mensaje compositor",
   "d588ba32a73e7116": "latex tex katex ecuaciones fórmulas markdown",
   "083607c9731cf2e5": "dev nightly latest canal ilustración píldora etiqueta ocultar ninguno",
+  "34a5e08f4d570464": "beta sidebar header art contour ridge sunrise halftone",
   "d63f5cf5fed19b5b": "tipografía familia tamaño sistema sans",
   "12133f2f0cd67b83": "tipografía familia tamaño cuadro mensaje compositor entrada",
   "f6fb2301f2796641": "tipografía familia tamaño monoespaciada bloques de código diffs vistas previas de archivos",
@@ -21236,6 +21394,7 @@
   "31ca09a5a167e0ab": "tipografía avanzado prompt código terminal fuente familia tamaño individualmente",
   "a21b972592cbd8b3": "tipografía texto escala de grises antialiasing macos fina",
   "11d55d2e33a6a8b3": "líneas largas bloques de código diffs vistas previas de archivos",
+  "9f649f54cc67e34f": "gutter code blocks chat",
   "c545435b9a68df44": "combinar repositorios coincidentes entornos barra lateral",
   "39194bef4bf64ce3": "ocultar mostrar barra lateral pestañas solicitudes de incorporación incidencias uso",
   "097214df6550b5b2": "ordenar proyectos barra lateral manual creados recientes",
@@ -21310,7 +21469,7 @@
   "346ee1f3b271675a": "preguntar antes hilo sección fijados",
   "0c4d2d7a98d21e38": "preguntar antes hilo segundo clic acción en línea",
   "897996e9c77ad677": "preguntar antes hilo historial de chat",
-  "d5a157cc8a5c372f": "confirmación app de escritorio salir directo mantener doble clic pulsar dos veces",
+  "782dee3bd863c664": "confirmation desktop app exit direct hold double click press twice off disable terminal ctrl+q",
   "2446344cc0192553": "títulos de hilos generados control de versiones contenido proveedor predeterminado",
   "d503b7b5c884e329": "títulos de hilos generados prompt estilo personalizado nombres renombrar regenerar",
   "4a586e2689f2d497": "acerca de buscar actualizaciones descargar instalar actualizar versión",
@@ -21475,9 +21634,22 @@
   "a294d1740aa48375": "Pulsa el atajo…",
   "9648647691fbd9e4": "Cambiar atajo",
   "5d79960ab601b701": "Elegir atajo",
+  "619e15de177dd560": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread awaits"],
+        "other": [["count"], " threads await"]
+      }
+    ],
+    " approval"
+  ],
   "2fbd421139ce3c29": "Atrás",
   "c4828c33d09ed09c": "Adelante",
   "18600b36873c0a35": "Inicio de T3 Code",
+  "46b0a69f8f6e45cb": "done",
+  "826813e9f5299d7f": "woke",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -21695,11 +21867,13 @@
   "e821adbeb7085e2f": "Más tarde",
   "d6a3ce01f1a7330f": "Esta app",
   "013b586a2034d312": "Reiniciar para actualizar",
+  "33e1166f43672ab4": "Could not build update",
   "bf51e139bf7b5f36": "No se pudo descargar la actualización",
   "f2b9f0ec0a0cdd88": "No se pudo iniciar la descarga de la actualización",
   "090e7070ddac5217": "Buscando actualizaciones…",
   "8c7ca771b5379228": "No se pudo actualizar todo",
   "59872434619c8cae": [["tooltip"], ": ", ["detail"]],
+  "09bb5d1d9dea2e13": "Local build output",
   "27800417c1db21cd": "Notas de la versión de la actualización",
   "9dd53d8800e2c835": "Compilación para Intel en Apple Silicon",
   "e5c53813e256fccc": "hoy",
@@ -23567,6 +23741,13 @@
   "17465962a6b31078": "No hay hilos archivados que coincidan",
   "bf48d23c0e9359d6": "Prueba otro título, proyecto o entorno.",
   "50423d47fe8e463f": "Esta copia no puede instalar actualizaciones. Ejecuta la AppImage directamente o instala el paquete .deb en Ubuntu o Debian.",
+  "483f007bb374f503": ["Build ", ["version"]],
+  "9dce0e3b68bf27a7": "Build new commits",
+  "7943a4ef246699fe": ["Building ", ["version"], "…"],
+  "c9051473fb08f561": "Building update…",
+  "fca1e20a8d3c6484": ["Build failed for ", ["version"], ". Click to retry."],
+  "f13cb955799892db": ["Update ", ["version"], " built. Click to restart and install."],
+  "2af18567ef124fcd": "Update built. Click to restart and install.",
   "c38ec1ad5100c82e": "Se requiere una actualización manual",
   "bfd4ecb7c3b3287e": "Abrir descargas",
   "f463760dbdf1e4fa": [
@@ -23582,6 +23763,9 @@
   "e49e4b1059a2797c": "desplazamiento posición anclar saltar abajo final último mensaje respuesta inicio leer",
   "f2e105ed82b1ed6f": "Cargando elementos omitidos…",
   "6b499328e2821246": "Cargar elementos omitidos",
+  "f7505831b979f838": [["title"], ": ", ["before"], " → ", ["after"], " tokens"],
+  "15538506d93d2d29": ["in ", ["duration"]],
+  "1ec81482d87cbdef": "The summary is no longer available.",
   "8e13d7c081a05ceb": "Editar grupo",
   "4ee6b4e9f9d6e111": "Cambia el nombre, el icono y el color del grupo.",
   "6e2bc642c17e5d14": "Quitar icono",
@@ -23730,8 +23914,21 @@
   "a0a40e4f3b7652dd": ["Entradas del ", ["label"]],
   "6bfbb7478e35f0f6": "diccionario",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" a través de ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " a través de ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "No se pudieron insertar las instrucciones de la habilidad. Elige un archivo de habilidad local completo y legible.",
   "c626556267b04869": "No se envió el dictado. Guarda de forma segura o elimina las claves del borrador original y vuelve a enviarlo.",
