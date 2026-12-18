@@ -693,6 +693,13 @@ describe("ThreadTitleRegenerationService", () => {
             { id: "group-release", name: "Release checks" },
           );
 
+          yield* threads.dispatch({
+            type: "thread.snooze",
+            commandId: CommandId.make("member:snooze"),
+            threadId: ThreadId.make("thread:group:member"),
+            snoozedUntil: "2999-01-01T00:00:00.000Z",
+          });
+
           const loose = yield* titleNew("thread:group:loose");
           yield* titleRegeneration.execute({
             threadId: loose.threadId,
@@ -703,6 +710,7 @@ describe("ThreadTitleRegenerationService", () => {
           assert.equal(harness.generateThreadTitle.mock.calls[0]?.[0]?.projectPath, "/repo");
           const filed = yield* threads.getThreadProjection(loose.threadId);
           assert.deepEqual(filed.thread.group, backend);
+          assert.isNotOk(filed.thread.snoozedUntil);
           assert.equal(filed.thread.title, "Generated title");
 
           const placed = yield* titleNew("thread:group:placed");

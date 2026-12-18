@@ -3693,6 +3693,8 @@ export const OrchestrationV2Command = Schema.Union([
     threadId: ThreadId,
     group: Schema.NullOr(ThreadGroup),
     expectedGroup: Schema.optional(Schema.NullOr(ThreadGroup)),
+    /** False keeps the thread awake when every thread of the group it joins is snoozed. */
+    snoozeWithGroup: Schema.optional(Schema.Boolean),
   }),
   Schema.Struct({
     /** Replaces the thread's tool switches; the next turn starts a session with them. */

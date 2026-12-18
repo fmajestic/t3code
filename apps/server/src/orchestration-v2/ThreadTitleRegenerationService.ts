@@ -328,6 +328,8 @@ const make = Effect.gen(function* () {
           threadId: input.threadId,
           group: outcome.group,
           expectedGroup: null,
+          // The user just sent this thread its first message, so it is not put to sleep.
+          snoozeWithGroup: false,
         })
         .pipe(
           Effect.catchCause((cause) =>
