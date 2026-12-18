@@ -6113,6 +6113,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       command.type === "thread.group.set" &&
       command.group !== null &&
       command.group.id !== thread.group?.id &&
+      command.snoozeWithGroup !== false &&
       isListedThreadLineage(thread.lineage) &&
       thread.archivedAt === null &&
       thread.pinnedAt == null &&
